@@ -1,0 +1,24 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    - cron: '23 4,10,16,22 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping Supabase
+        run: |
+          URL=$(sed -nE 's/^ *url: *"([^"]+)".*/\1/p' config.js | sed -E 's#/(rest/v1/?)?$##')
+          CLE=$(sed -nE 's/^ *cle: *"([^"]+)".*/\1/p' config.js)
+          curl -sS --fail-with-body --retry 3 --max-time 30 \
+            -X POST "$URL/rest/v1/rpc/ping" \
+            -H "apikey: $CLE" \
+            -H "Content-Type: application/json" \
+            -d '{}'
