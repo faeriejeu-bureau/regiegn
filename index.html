@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crée ton ambiance</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.png">
+<link rel="apple-touch-icon" href="icone.png">
+<meta name="theme-color" content="#101c22">
+<meta name="robots" content="noindex">
+<style>
+:root{
+  --fond:#15242b; --panneau:#1d3038; --creux:#101c22; --trait:#35505a;
+  --texte:#e6ece9; --doux:#a3b7b8; --lampe:#f2a93b; --lampe-fond:#4a3a1f; --stop:#e5715c;
+  --titre:Bahnschrift,"DIN Alternate","Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif;
+  --corps:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.4 var(--corps);min-height:100vh;padding-bottom:104px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panneau);border:1px solid var(--trait);border-radius:6px;padding:8px 14px;min-height:40px}
+button:hover{border-color:var(--doux)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--lampe);outline-offset:2px}
+button.plein{background:var(--lampe);border-color:var(--lampe);color:#20170a;font-weight:600}
+button.danger{color:var(--stop);border-color:var(--stop)}
+button.discret{background:none;border-color:transparent;color:var(--doux)}
+button.discret:hover{color:var(--texte);border-color:var(--trait)}
+input[type=text],select{background:var(--creux);border:1px solid var(--trait);border-radius:6px;padding:9px 12px;width:100%}
+input[type=range]{accent-color:var(--lampe);height:28px;width:100%;margin:0;cursor:pointer}
+h1,h2{font-family:var(--titre);font-weight:600;margin:0;text-wrap:balance}
+
+.marque{background:var(--creux);padding:14px 24px 0;font:600 22px/1.2 var(--titre);color:var(--lampe)}
+.onglets{display:flex;gap:4px;align-items:flex-end;background:var(--creux);padding:12px 24px 0;flex-wrap:wrap}
+.onglets [role=tablist]{display:flex;gap:4px;flex-wrap:wrap;min-width:0}
+.onglet{font-family:var(--titre);font-size:18px;border-radius:8px 8px 0 0;border-bottom:0;background:none;border-color:transparent;color:var(--doux);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;outline-offset:-2px}
+.onglet[aria-selected=true]{background:var(--fond);color:var(--texte);border-color:var(--trait)}
+.onglet.joue::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--lampe);margin-right:8px}
+main{padding:24px;max-width:1500px;margin:auto}
+.tete{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:24px}
+.tete h1{font-size:32px;line-height:1.15;margin-right:auto;overflow-wrap:anywhere}
+.genre{display:block;font:15px/1.4 var(--corps);color:var(--doux);margin-top:4px}
+.titre2{display:flex;align-items:center;gap:12px;margin-bottom:12px;min-height:40px}
+.titre2 h2{font-size:21px;margin-right:auto}
+.scenes{margin-bottom:28px}
+.liste-scenes{display:flex;flex-wrap:wrap;gap:8px}
+.scene{display:flex}
+.scene>button:first-child{border-radius:6px 0 0 6px;min-height:48px;font-weight:600}
+.scene>button:last-child{border-radius:0 6px 6px 0;border-left:0;padding:8px 10px;color:var(--doux)}
+.scene.active>button:first-child{background:var(--lampe-fond);border-color:var(--lampe)}
+.cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:32px;align-items:start}
+.zone{border-radius:10px;min-height:160px}
+.zone.survol{outline:2px dashed var(--lampe);outline-offset:8px}
+.piste{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(120px,220px) 48px 40px;gap:14px;align-items:center;padding:10px 12px;background:var(--panneau);border:1px solid transparent;border-radius:8px;margin-bottom:8px}
+.piste.joue{background:var(--lampe-fond);border-color:var(--lampe)}
+.lect{width:52px;height:52px;border-radius:50%;padding:0;background:var(--creux);display:grid;place-items:center}
+.joue .lect{background:var(--lampe);color:#20170a;border-color:var(--lampe)}
+svg{width:20px;height:20px;fill:currentColor;display:block}
+.nom{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.infos{color:var(--doux);font-size:14px;font-variant-numeric:tabular-nums}
+.barre{height:4px;border-radius:2px;background:var(--creux);margin-top:6px;overflow:hidden}
+.barre i{display:block;height:100%;width:100%;background:var(--lampe);transform:scaleX(0);transform-origin:left}
+.pct{text-align:right;font-variant-numeric:tabular-nums;color:var(--doux);font-size:15px}
+.regl{padding:0;width:40px;display:grid;place-items:center}
+.pads{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pad{position:relative;background:var(--panneau);border:1px solid var(--trait);border-radius:8px;overflow:hidden}
+.pad.joue{background:var(--lampe-fond);border-color:var(--lampe)}
+.pad .coup{display:block;width:100%;min-height:92px;background:none;border:0;border-radius:0;text-align:left;padding:12px;font-weight:600;overflow-wrap:anywhere;outline-offset:-3px}
+.pad .bas{display:flex;align-items:center;gap:6px;padding:0 6px 6px 12px}
+.pad .barre{margin:0;border-radius:0}
+.touche{display:inline-block;min-width:24px;text-align:center;font:600 14px var(--titre);border:1px solid var(--trait);border-radius:4px;padding:1px 6px;color:var(--doux);background:var(--creux);margin-right:8px}
+.vide{border:1px dashed var(--trait);border-radius:8px;padding:28px 20px;color:var(--doux);text-align:center;max-width:none}
+.vide p{margin:0 auto 14px;max-width:46ch}
+.accueil{max-width:560px;margin:10vh auto 0}
+.accueil h1{font-size:40px;margin-bottom:12px}
+.accueil p{color:var(--doux);margin:0 0 24px}
+.accueil div{display:flex;gap:10px;flex-wrap:wrap}
+.regie{position:fixed;inset:auto 0 0;background:var(--creux);border-top:1px solid var(--trait);padding:14px 24px;display:flex;gap:28px;align-items:center;z-index:5}
+.regie label{display:grid;grid-template-columns:auto minmax(80px,220px) 48px;gap:12px;align-items:center;white-space:nowrap}
+.regie #tout{margin-left:auto;min-height:52px;padding:8px 22px;font-weight:600}
+.regie #place{color:var(--doux);font-size:14px}
+dialog{background:var(--panneau);color:var(--texte);border:1px solid var(--trait);border-radius:12px;padding:24px;width:min(460px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(8,15,18,.7)}
+dialog h2{font-size:23px;margin-bottom:12px;overflow-wrap:anywhere}
+dialog p{margin:0 0 16px;color:var(--doux)}
+dialog label{display:block;margin-bottom:16px}
+dialog label span{display:block;margin-bottom:6px;color:var(--doux);font-size:15px}
+.actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
+.actions .gauche{margin-right:auto}
+#avis{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);background:var(--texte);color:#14232a;border-radius:8px;padding:12px 18px;max-width:min(560px,calc(100vw - 32px));z-index:9;white-space:pre-line}
+@media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+  main,.marque,.onglets,.regie{padding-left:16px;padding-right:16px}
+  body{padding-bottom:180px}
+  .piste{grid-template-columns:52px minmax(0,1fr) 40px}
+  .piste input{grid-column:1/3;grid-row:2}.piste .pct{grid-row:2;grid-column:3}
+  .regie{flex-wrap:wrap;gap:8px 16px}.regie label{grid-template-columns:70px minmax(0,1fr) 44px;width:100%}
+  .regie #tout{margin-left:auto}#avis{bottom:190px}
+}
+.marque{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:58px}
+.marque>span{margin-right:auto}
+#compte{display:flex;align-items:center;gap:4px;font:15px var(--corps)}
+.etat{color:var(--doux);margin-right:8px}.etat.hors{color:var(--stop);font-weight:600}
+.scene.seule>button:first-child{border-radius:6px}
+input[type=email],input[type=password]{background:var(--creux);border:1px solid var(--trait);border-radius:6px;padding:9px 12px;width:100%}
+.accueil{margin-top:6vh}.champ{display:block;margin-bottom:16px;max-width:380px}.champ span{display:block;margin-bottom:6px}.champ small{display:block;color:var(--doux);margin-top:4px;font-size:14px}
+.accueil .erreur,dialog .erreur{color:var(--stop);margin:0 0 12px}.erreur:empty{display:none}
+.lien{margin:12px 0 0 -14px;text-decoration:underline}
+dialog h3{font:600 18px var(--titre);margin:20px 0 4px}
+.liste-membres{max-height:40vh;overflow:auto}
+.membre{display:grid;grid-template-columns:minmax(0,1fr) 140px 104px;gap:8px;align-items:center;margin-bottom:8px;overflow-wrap:anywhere}
+.code{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:8px}
+.code code{font:600 18px ui-monospace,Consolas,monospace;background:var(--creux);padding:6px 10px;border-radius:6px;user-select:all}
+@media(max-width:480px){.membre{grid-template-columns:minmax(0,1fr) auto}.membre span:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header class="marque"><span>Crée ton ambiance</span><div id="compte"></div></header>
+<nav hidden class="onglets" aria-label="Mes jeux"><div role="tablist" id="tabs"></div><button class="discret" id="nouveau">+ Nouveau jeu</button><button class="discret" id="importer">Importer</button></nav>
+<main id="main"></main>
+<footer hidden class="regie">
+  <label>Volume <input type="range" id="general" min="0" max="100"><span class="pct" id="generalTxt"></span></label>
+  <label>Fondu <input type="range" id="fondu" min="0" max="15" step="0.5"><span class="pct" id="fonduTxt"></span></label>
+  <span id="place"></span>
+  <button class="danger" id="tout">Tout couper <span class="touche" style="margin:0 0 0 8px">Échap</span></button>
+</footer>
+<div id="avis" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="fichiers" multiple accept="audio/*,.mp3,.ogg,.oga,.opus,.wav,.flac,.m4a,.aac,.webm" hidden>
+<input type="file" id="fichierGn" accept=".gn" hidden>
+<script src="config.js"></script>
+<script>
+"use strict";
+/* ---------- petits outils ---------- */
+const $=id=>document.getElementById(id);
+function h(tag,props,...enfants){
+  const e=document.createElement(tag);
+  for(const k in props||{}){
+    if(k==="class")e.className=props[k];
+    else if(k.startsWith("on"))e.addEventListener(k.slice(2),props[k]);
+    else if(k in e&&typeof props[k]!=="string")e[k]=props[k];
+    else e.setAttribute(k,props[k]);
+  }
+  e.append(...enfants.flat().filter(x=>x!=null&&x!==false));
+  return e;
+}
+const ICONES={play:"M6 4l14 8-14 8z",stop:"M5 5h14v14H5z",regl:"M4 6h9v2H4zM17 6h3v2h-3zM13 4h3v6h-3zM4 16h3v2H4zM11 16h9v2h-9zM7 14h3v6H7z"};
+function icone(n){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("aria-hidden","true");const p=document.createElementNS(s.namespaceURI,"path");p.setAttribute("d",ICONES[n]);s.append(p);return s}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const duree=s=>!isFinite(s)?"–":Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0");
+const poids=o=>o<1e6?Math.max(1,Math.round(o/1e3))+" ko":o<1e9?Math.round(o/1e6)+" Mo":(o/1e9).toFixed(1).replace(".",",")+" Go";
+let avisT;
+function avis(t,ms=5000){$("avis").textContent=t;$("avis").hidden=false;clearTimeout(avisT);avisT=setTimeout(()=>$("avis").hidden=true,ms)}
+
+/* ---------- base locale (sons gardés sur l'appareil) ---------- */
+let db;
+const ouvrir=()=>new Promise((ok,ko)=>{
+  const r=indexedDB.open("ambiance-asso",1);
+  r.onupgradeneeded=()=>{r.result.createObjectStore("jeux",{keyPath:"id"});r.result.createObjectStore("sons");r.result.createObjectStore("reglages")};
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);
+});
+function tx(stores,mode,fn){return new Promise((ok,ko)=>{
+  const t=db.transaction(stores,mode);const r=fn(t);
+  t.oncomplete=()=>ok(r&&"result" in r?r.result:undefined);
+  t.onerror=t.onabort=()=>ko(t.error||new Error("écriture annulée"));
+})}
+const lireReg=k=>tx(["reglages"],"readonly",t=>t.objectStore("reglages").get(k));
+const ecrireReg=(k,v)=>tx(["reglages"],"readwrite",t=>t.objectStore("reglages").put(v,k)).catch(echec);
+function echec(e){console.error(e);avis(e&&e.name==="QuotaExceededError"?"Plus assez de place sur cet appareil.":e instanceof Hors?"Pas de connexion au serveur. Réessaie plus tard.":e&&e.message||String(e),9000)}
+
+/* ---------- serveur Supabase ---------- */
+const C=window.CONFIG||{};C.url=(C.url||"").trim().replace(/\/(rest\/v1\/?)?$/,"");C.cle=(C.cle||"").trim();
+class Hors extends Error{}
+let session=null;
+const PHRASES={invalid_credentials:"Adresse e-mail ou mot de passe incorrect.",user_already_exists:"Un compte existe déjà avec cette adresse. Choisis « Se connecter ».",email_exists:"Un compte existe déjà avec cette adresse. Choisis « Se connecter ».",weak_password:"Ce mot de passe est trop simple. Choisis-en un plus long.",email_address_invalid:"Cette adresse e-mail n'est pas acceptée.",validation_failed:"Vérifie l'adresse e-mail et le mot de passe.",signup_disabled:"Les inscriptions sont coupées dans Supabase.",email_not_confirmed:"Ce compte attend une confirmation par e-mail. Dans Supabase, désactive « Confirm email ».",over_request_rate_limit:"Trop d'essais. Attends quelques minutes."};
+async function req(chemin,opt={},brut){
+  const entetes={apikey:C.cle,...opt.headers};
+  if(!opt.libre)entetes.Authorization="Bearer "+await jeton();
+  let r;
+  try{r=await fetch(C.url+chemin,{method:opt.method,body:opt.body,headers:entetes,cache:"no-store"})}catch(e){throw new Hors("hors ligne")}
+  if(r.status>=500)throw new Hors("serveur indisponible");
+  if(!r.ok){const j=await r.json().catch(()=>({}));const c=j.error_code||j.code||j.error;const e=new Error(PHRASES[c]||(c==="42501"||r.status===403?"Tu n'as pas le droit de faire ça.":j.message||j.msg||"Le serveur a répondu "+r.status+"."));e.code=c;e.statut=r.status;throw e}
+  if(brut)return r.blob();
+  const t=await r.text();return t?JSON.parse(t):null;
+}
+const json=(method,corps,plus={})=>({method,body:JSON.stringify(corps),headers:{"Content-Type":"application/json",...plus}});
+const rpc=(nom,corps={})=>req("/rest/v1/rpc/"+nom,json("POST",corps));
+async function ouvrirSession(r){
+  session={acces:r.access_token,relance:r.refresh_token,fin:Date.now()+r.expires_in*1000,uid:r.user.id,mail:r.user.email};
+  await ecrireReg("session",session);
+}
+async function jeton(){
+  if(!session)throw new Error("Connecte-toi d'abord.");
+  if(session.fin-Date.now()>60000)return session.acces;
+  const relancer=async()=>{
+    const s=await lireReg("session");if(s)session=s;
+    if(session.fin-Date.now()>60000)return;
+    try{await ouvrirSession(await req("/auth/v1/token?grant_type=refresh_token",{...json("POST",{refresh_token:session.relance}),libre:true}))}
+    catch(e){if(e.statut===400||e.statut===401||e.statut===403){session=null;await ecrireReg("session",null);ecranEntree();throw new Error("Ta connexion a expiré. Reconnecte-toi.")}throw e}
+  };
+  await(navigator.locks?navigator.locks.request("ambiance-jeton",relancer):relancer());
+  return session.acces;
+}
+
+/* ---------- état ---------- */
+let gns=[],bruts=new Map(),actif=null,reg={general:80,fondu:3,actif:null},vols={},sceneActive=null;
+let role=null,enLigne=false,gardes=new Set(),occupe=false;
+const gn=()=>gns.find(g=>g.id===actif);
+const peut=()=>role==="responsable"&&enLigne;
+const majReg=()=>ecrireReg("reg",reg);
+let volsT;const majVols=()=>{clearTimeout(volsT);volsT=setTimeout(()=>ecrireReg("vols",vols),400)};
+function vue(b){const g=structuredClone(b);for(const p of g.sons)if(p.id in vols)p.vol=vols[p.id];return g}
+function poser(liste){
+  bruts=new Map(liste.map(b=>[b.id,b]));gns=liste.map(vue);
+  if(!gn())actif=bruts.has(reg.actif)?reg.actif:gns[0]?gns[0].id:null;
+  const parId=new Map(gns.flatMap(g=>g.sons.map(p=>[p.id,p])));
+  for(const v of voix.values())if(parId.has(v.p.id))v.p=parId.get(v.p.id);
+  for(const c of coups)if(parId.has(c.p.id))c.p=parId.get(c.p.id);
+}
+const garderListe=()=>tx(["jeux"],"readwrite",t=>{const s=t.objectStore("jeux");s.clear();[...bruts.values()].forEach(b=>s.put(b))}).catch(echec);
+/* Une modification est rejouée sur la dernière version si quelqu'un d'autre vient d'enregistrer. */
+async function modifier(id,fn){
+  for(let essai=0;essai<4;essai++){
+    const b=structuredClone(bruts.get(id));if(!b)throw new Error("Ce jeu n'existe plus.");
+    fn(b);
+    const r=await req("/rest/v1/jeux?id=eq."+id+"&version=eq."+b.version,json("PATCH",{nom:b.nom,genre:b.genre,verrou:b.verrou,sons:b.sons,scenes:b.scenes},{Prefer:"return=representation"}));
+    if(r.length){remplacer(r[0]);return}
+    const f=await req("/rest/v1/jeux?select=*&id=eq."+id);
+    if(!f.length){await charger();throw new Error("Ce jeu a été supprimé par quelqu'un d'autre.")}
+    remplacer(f[0]);
+  }
+  throw new Error("Quelqu'un d'autre modifie ce jeu. Réessaie.");
+}
+function remplacer(b){const l=[...bruts.values()];const i=l.findIndex(x=>x.id===b.id);if(i<0)l.push(b);else l[i]=b;poser(l);garderListe();rendre()}
+async function charger(silence){
+  if(!session)return ecranEntree();
+  try{
+    const m=await req("/rest/v1/membres?select=role,nom&user_id=eq."+session.uid);
+    enLigne=true;
+    if(!m.length){role=null;await ecrireReg("moi",null);return ecranCode()}
+    role=m[0].role;await ecrireReg("moi",m[0]);
+    poser(await req("/rest/v1/jeux?select=*&order=cree"));await garderListe();
+  }catch(e){
+    if(!session)return;
+    if(!(e instanceof Hors)){if(!silence)echec(e);return}
+    enLigne=false;
+    const moi=await lireReg("moi");
+    if(!moi){ecranEntree();return avis("Pas de connexion au serveur. La première connexion demande Internet.",9000)}
+    role=moi.role;if(!bruts.size)poser((await tx(["jeux"],"readonly",t=>t.objectStore("jeux").getAll())).sort((a,b)=>a.cree<b.cree?-1:1));
+  }
+  rendre();majPlace();
+}
+
+/* ---------- sons : lecture depuis l'appareil, sinon depuis le serveur ---------- */
+const urls=new Map(),arrivees=new Map();
+const chemin=(g,id)=>"sons/"+g.id+"/"+id+".mp3";
+function rapatrier(g,id){
+  if(!arrivees.has(id))arrivees.set(id,(async()=>{
+    const b=await req("/storage/v1/object/authenticated/"+chemin(g,id),{},true);
+    await tx(["sons"],"readwrite",t=>t.objectStore("sons").put(b,id));gardes.add(id);majGarde();return b;
+  })().finally(()=>arrivees.delete(id)));
+  return arrivees.get(id);
+}
+async function urlSon(id){
+  if(!urls.has(id)){
+    let b=gardes.has(id)?await tx(["sons"],"readonly",t=>t.objectStore("sons").get(id)):null;
+    if(!b){const g=gns.find(g=>g.sons.some(p=>p.id===id));if(!g)throw new Error("son introuvable");b=await rapatrier(g,id)}
+    if(!urls.has(id))urls.set(id,URL.createObjectURL(b));
+  }
+  return urls.get(id);
+}
+async function garderJeu(g){
+  const manque=g.sons.filter(p=>!gardes.has(p.id));if(!manque.length||occupe)return;
+  occupe=true;let n=0;
+  try{
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+    for(const p of manque){avis("Téléchargement : "+(++n)+" sur "+manque.length+"…",120000);await rapatrier(g,p.id)}
+    avis("« "+g.nom+" » est prêt à jouer sans Internet sur cet appareil.",7000);
+  }catch(e){echec(e)}finally{occupe=false;majGarde()}
+}
+function majGarde(){
+  const b=$("garderJeu"),g=gn();if(!b||!g)return;
+  const n=g.sons.filter(p=>gardes.has(p.id)).length;
+  b.disabled=n===g.sons.length||!enLigne;
+  b.textContent=!g.sons.length?"Aucun son":n===g.sons.length?"Prêt hors ligne":"Garder hors ligne ("+n+"/"+g.sons.length+")";
+}
+
+/* ---------- moteur audio ---------- */
+const voix=new Map();     // ambiances en cours : id -> voix
+const coups=new Set();    // bruitages en cours
+const CROISE=2.5;         // recouvrement des boucles fondues, en secondes
+const courbe=p=>(p/100)**2;
+/* Sur iPhone, une page ne peut ni régler le volume d'un lecteur, ni en lancer un sans geste :
+   on y passe par Web Audio, avec des lecteurs débloqués au premier toucher puis réutilisés. */
+const essaiVol=new Audio();essaiVol.volume=.5;const PAR_GAIN=essaiVol.volume!==.5||/[?&]gain\b/.test(location.search);
+let ctx=null;const reserve=[],MUET="data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==";
+function lecteurGain(){const a=new Audio();a.gain=ctx.createGain();a.gain.gain.value=0;ctx.createMediaElementSource(a).connect(a.gain).connect(ctx.destination);return a}
+if(PAR_GAIN)for(const ev of["touchend","click","keydown"])addEventListener(ev,()=>{
+  if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();for(let i=0;i<24;i++){const a=lecteurGain();a.src=MUET;a.play().catch(()=>{});reserve.push(a)}}
+  if(ctx.state!=="running")ctx.resume();
+},{capture:true});
+const regleVol=(a,v)=>{if(a.gain)a.gain.gain.value=v;else a.volume=v};
+function lecteur(url,vol){const a=PAR_GAIN&&ctx?reserve.pop()||lecteurGain():new Audio();a.preload="auto";a.loop=false;a.src=url;regleVol(a,vol);return a}
+function finir(a){a.onended=null;a.pause();if(a.gain){a.gain.gain.value=0;reserve.push(a)}else{a.removeAttribute("src");a.load()}}
+
+async function lancer(p,glisse){
+  let v=voix.get(p.id);
+  if(v){v.cible=1;if(!glisse)v.vol=p.vol;majEtat();return}
+  v={p,niveau:reg.fondu?0:1,cible:1,vol:p.vol,cur:null,suiv:null};
+  voix.set(p.id,v);majEtat();
+  try{
+    v.url=await urlSon(p.id);
+    if(voix.get(p.id)!==v)return;
+    v.cur=lecteur(v.url,0);
+    await v.cur.play();
+  }catch(e){
+    if(voix.get(p.id)!==v)return;
+    voix.delete(p.id);majEtat();avis(e instanceof Hors?"« "+p.nom+" » n'est pas gardé sur cet appareil, et le serveur ne répond pas.":"Impossible de lire « "+p.nom+" ».",7000);
+  }
+}
+function couper(p){const v=voix.get(p.id);if(!v)return;v.cible=0;if(!reg.fondu)tuer(v);majEtat()}
+function tuer(v){if(v.cur)finir(v.cur);if(v.suiv)finir(v.suiv);voix.delete(v.p.id)}
+async function coup(p){
+  try{
+    const a=lecteur(await urlSon(p.id),courbe(p.vol)*courbe(reg.general));
+    const c={p,a};coups.add(c);
+    a.onended=()=>{if(coups.delete(c))finir(a);majEtat()};
+    majEtat();await a.play();
+  }catch(e){
+    for(const c of coups)if(c.p.id===p.id&&c.a.paused)coups.delete(c);
+    majEtat();if(e.name!=="AbortError")avis(e instanceof Hors?"« "+p.nom+" » n'est pas gardé sur cet appareil, et le serveur ne répond pas.":"Impossible de lire « "+p.nom+" ».",7000);
+  }
+}
+function stopCoup(p){for(const c of [...coups])if(!p||c.p.id===p.id){finir(c.a);coups.delete(c)}majEtat()}
+function toutCouper(){
+  stopCoup();sceneActive=null;
+  for(const v of [...voix.values()]){v.cible=0;v.vite=true}
+  majEtat();
+}
+let avant=performance.now(),dernierUi=0;
+function tic(){
+  const t=performance.now(),dt=Math.min(1.5,(t-avant)/1000);avant=t;
+  const G=courbe(reg.general);let change=false;
+  for(const v of [...voix.values()]){
+    const pas=dt/(v.vite?.4:Math.max(.05,reg.fondu));
+    if(v.cible===1)v.vite=false;
+    // le fondu attend que le son ait vraiment démarré
+    if(v.cible===0||(v.cur&&!v.cur.paused))v.niveau+=Math.max(-pas,Math.min(pas,v.cible-v.niveau));
+    v.vol+=Math.max(-pas*100,Math.min(pas*100,v.p.vol-v.vol));
+    if(v.cible===0&&v.niveau<=0.001){tuer(v);change=true;continue}
+    const a=v.cur;if(!a)continue;
+    const base=courbe(v.vol)*G*Math.sin(v.niveau*Math.PI/2),d=a.duration;
+    let k1=1,k2=0;
+    const croise=v.p.mode==="fondue"&&isFinite(d)&&d>CROISE*3;
+    a.loop=v.p.mode!=="une"&&!croise&&!v.suiv;
+    if(croise||v.suiv){
+      const reste=d-a.currentTime;
+      if(!v.suiv&&(reste<=CROISE||a.ended)){v.suiv=lecteur(v.url,0);v.suiv.play().catch(()=>{})}
+      if(v.suiv){
+        const x=a.ended?1:Math.max(0,Math.min(1,1-reste/CROISE));
+        k1=Math.cos(x*Math.PI/2);k2=Math.sin(x*Math.PI/2);
+        regleVol(v.suiv,Math.min(1,base*k2));
+        if(x>=.995){finir(a);v.cur=v.suiv;v.suiv=null;continue}
+      }
+    }else if(a.ended){
+      if(v.p.mode==="une"){tuer(v);change=true;continue}
+      a.currentTime=0;a.play().catch(()=>{});
+    }
+    regleVol(a,Math.max(0,Math.min(1,base*k1)));
+  }
+  for(const c of coups)regleVol(c.a,courbe(c.p.vol)*G);
+  if(change)majEtat();
+  if(t-dernierUi>200){dernierUi=t;majProgres()}
+}
+setInterval(tic,40);
+
+/* ---------- affichage ---------- */
+const lignes=new Map();
+const TOUCHES="azertyuiop";
+const MODES={fondue:"Boucle fondue",boucle:"Boucle simple",une:"Une seule fois"};
+const ambiances=g=>g.sons.filter(p=>p.type==="ambiance"),bruits=g=>g.sons.filter(p=>p.type==="bruitage");
+
+function entete(dedans){
+  document.querySelector(".onglets").hidden=document.querySelector(".regie").hidden=!dedans;
+  $("compte").replaceChildren(...(dedans?[
+    h("span",{class:"etat"+(enLigne?"":" hors"),role:"status"},enLigne?"En ligne":"Hors ligne"),
+    enLigne?null:h("button",{class:"discret",onclick:()=>charger()},"Réessayer"),
+    peut()?h("button",{class:"discret",onclick:()=>panneauMembres().catch(echec)},"Membres"):null,
+    h("button",{class:"discret",onclick:quitter},"Se déconnecter")].filter(Boolean):[]));
+}
+function rendre(){
+  const g=gn(),P=peut();lignes.clear();entete(true);
+  $("tabs").replaceChildren(...gns.map(x=>h("button",{class:"onglet",role:"tab","aria-selected":String(x.id===actif),"data-id":x.id,title:x.nom,onclick:()=>{actif=reg.actif=x.id;majReg();rendre()}},x.nom)));
+  $("nouveau").hidden=$("importer").hidden=!P;
+  if(!g){$("main").replaceChildren(h("section",{class:"accueil"},h("h1",{},"Aucun jeu pour l'instant"),h("p",{},P?"Crée un premier jeu, ou importe un fichier .gn enregistré avec la table hors ligne.":"Les jeux apparaîtront ici dès qu'un responsable en aura ajouté un."),P&&h("div",{},h("button",{class:"plein",onclick:nouveauJeu},"Créer un jeu"),h("button",{onclick:()=>$("fichierGn").click()},"Importer un fichier .gn"))));majEtat();return}
+  const A=ambiances(g),B=bruits(g);
+  $("main").replaceChildren(
+    h("div",{class:"tete"},h("h1",{},g.nom,h("span",{class:"genre"},g.genre+(g.verrou?" · verrouillé":""))),
+      h("button",{id:"garderJeu",onclick:()=>garderJeu(gn())}),
+      h("button",{onclick:()=>exporter(g)},"Sauvegarder"),
+      P&&h("button",{title:"Empêche de supprimer ce jeu, ses sons ou ses scènes",onclick:()=>modifier(g.id,b=>{b.verrou=!g.verrou}).then(()=>avis(g.verrou?"Jeu déverrouillé.":"Jeu verrouillé : rien ne peut y être supprimé."),echec)},g.verrou?"Déverrouiller":"Verrouiller"),
+      P&&h("button",{onclick:()=>reglerJeu(g)},"Modifier"),
+      P&&!g.verrou&&h("button",{class:"danger",onclick:()=>supprimerJeu(g)},"Supprimer")),
+    h("section",{class:"scenes"},
+      h("div",{class:"titre2"},h("h2",{},"Scènes"),P&&h("button",{id:"garder",onclick:garderScene},"Garder ce mélange")),
+      g.scenes.length?h("div",{class:"liste-scenes"},g.scenes.map((s,i)=>h("div",{class:"scene"+(P?"":" seule"),"data-scene":s.id},
+        h("button",{onclick:()=>jouerScene(s)},TOUCHES[i]&&h("span",{class:"touche"},TOUCHES[i].toUpperCase()),s.nom),
+        P&&h("button",{"aria-label":"Régler la scène "+s.nom,onclick:()=>reglerScene(s)},icone("regl")))))
+      :h("div",{class:"infos"},P?"Lance des ambiances, règle leurs volumes, puis garde le mélange pour le rappeler d'un clic.":"Ce jeu n'a pas encore de scène.")),
+    h("div",{class:"cols"},
+      zone("ambiance","Ambiances",A.length?h("div",{},A.map(ligneAmbiance)):null,"Dépose ici les musiques et fonds sonores. Ils tournent en boucle et se mélangent."),
+      zone("bruitage","Bruitages",B.length?h("div",{class:"pads"},B.map(pad)):null,"Dépose ici les sons ponctuels : porte, cri, coup de tonnerre.")));
+  majEtat();majGarde();
+}
+function zone(type,titre,contenu,aide){
+  const P=peut(),ajout=()=>{$("fichiers").dataset.type=type;$("fichiers").click()};
+  const z=h("section",{class:"zone","data-zone":type},
+    h("div",{class:"titre2"},h("h2",{},titre),contenu&&P&&h("button",{onclick:ajout},"Ajouter des sons")),
+    contenu||h("div",{class:"vide"},h("p",{},P?aide:"Rien ici pour l'instant."),P&&h("button",{class:"plein",onclick:ajout},"Choisir des fichiers")));
+  if(P){
+    z.addEventListener("dragover",e=>{e.preventDefault();z.classList.add("survol")});
+    z.addEventListener("dragleave",e=>{if(!z.contains(e.relatedTarget))z.classList.remove("survol")});
+    z.addEventListener("drop",e=>{e.preventDefault();z.classList.remove("survol");ajouter([...e.dataTransfer.files],type)});
+  }
+  return z;
+}
+function fader(p,txt){
+  return h("input",{type:"range",min:"0",max:"100",value:String(p.vol),"aria-label":"Volume de "+p.nom,oninput:e=>{
+    p.vol=vols[p.id]=+e.target.value;if(txt)txt.textContent=p.vol+" %";const v=voix.get(p.id);if(v)v.vol=p.vol;majVols();
+  }});
+}
+const regler=p=>peut()?h("button",{class:"discret regl","aria-label":"Régler "+p.nom,onclick:()=>reglerSon(p)},icone("regl")):h("span");
+function ligneAmbiance(p){
+  const pct=h("span",{class:"pct"},p.vol+" %"),temps=h("span",{}),jauge=h("i"),vol=fader(p,pct);
+  const lect=h("button",{class:"lect",onclick:()=>{const v=voix.get(p.id);sceneActive=null;v&&v.cible?couper(p):lancer(p)}});
+  const el=h("div",{class:"piste"},lect,h("div",{},h("div",{class:"nom",title:p.nom},p.nom),h("div",{class:"infos"},temps," · "+MODES[p.mode]),h("div",{class:"barre"},jauge)),vol,pct,
+    regler(p));
+  lignes.set(p.id,{p,el,lect,temps,jauge,vol,pct});return el;
+}
+function pad(p,i){
+  const jauge=h("i"),stop=h("button",{class:"discret regl","aria-label":"Arrêter "+p.nom,onclick:()=>stopCoup(p)},icone("stop"));
+  const el=h("div",{class:"pad"},h("button",{class:"coup",onclick:()=>coup(p)},i<10&&h("span",{class:"touche"},String((i+1)%10)),p.nom),
+    h("div",{class:"bas"},fader(p),stop,regler(p)),h("div",{class:"barre"},jauge));
+  lignes.set(p.id,{p,el,jauge,stop});return el;
+}
+function majEtat(){
+  const joue=new Set([...voix.values()].filter(v=>v.cible).map(v=>v.p.id));for(const c of coups)joue.add(c.p.id);
+  for(const [id,l] of lignes){
+    const on=joue.has(id);l.el.classList.toggle("joue",on);
+    if(l.lect){l.lect.replaceChildren(icone(on?"stop":"play"));l.lect.setAttribute("aria-label",(on?"Arrêter ":"Lancer ")+l.p.nom)}
+    if(l.stop)l.stop.style.visibility=on?"visible":"hidden";
+    if(l.vol){l.vol.value=l.p.vol;l.pct.textContent=l.p.vol+" %"}
+  }
+  for(const b of $("tabs").children){const g=gns.find(x=>x.id===b.dataset.id);b.classList.toggle("joue",!!g&&g.sons.some(p=>joue.has(p.id)))}
+  document.querySelectorAll("[data-scene]").forEach(e=>e.classList.toggle("active",e.dataset.scene===sceneActive));
+  const g=gn();if(g&&$("garder"))$("garder").disabled=!ambiances(g).some(p=>joue.has(p.id));
+  majProgres();veille(joue.size>0);
+}
+function majProgres(){
+  for(const [id,l] of lignes){
+    let a=null;
+    if(l.lect){const v=voix.get(id);a=v&&v.cur;l.temps.textContent=v&&!a?"chargement…":a?duree(a.currentTime)+" / "+duree(l.p.duree):duree(l.p.duree)}
+    else for(const c of coups)if(c.p.id===id)a=c.a;
+    l.jauge.style.transform="scaleX("+(a&&isFinite(a.duration)&&a.duration?a.currentTime/a.duration:0)+")";
+  }
+}
+let verrouEcran=null,veilleOn=false;
+async function veille(on){
+  if(on===veilleOn)return;veilleOn=on;
+  try{if(on&&navigator.wakeLock){const w=await navigator.wakeLock.request("screen");if(veilleOn)verrouEcran=w;else w.release()}else if(verrouEcran){verrouEcran.release();verrouEcran=null}}catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&veilleOn){veilleOn=false;veille(true)}});
+
+/* ---------- fenêtres ---------- */
+function fenetre(...contenu){
+  const d=$("dlg");d.replaceChildren(h("form",{method:"dialog"},...contenu));d.returnValue="";d.showModal();
+  return new Promise(ok=>d.addEventListener("close",()=>ok(d.returnValue),{once:true}));
+}
+const annuler=()=>h("button",{type:"button",onclick:()=>$("dlg").close("")},"Annuler");
+async function demanderNom(titre,valeur,ok){
+  const i=h("input",{type:"text",value:valeur,maxlength:"80",required:true,autofocus:true});
+  const p=fenetre(h("h2",{},titre),h("label",{},h("span",{},"Nom"),i),h("div",{class:"actions"},annuler(),h("button",{class:"plein",value:"ok"},ok)));
+  i.select();return await p==="ok"&&i.value.trim()||null;
+}
+const confirmer=async(titre,texte,ok)=>await fenetre(h("h2",{},titre),h("p",{},texte),h("div",{class:"actions"},annuler(),h("button",{class:"danger",value:"ok"},ok)))==="ok";
+
+/* ---------- entrée, compte, membres ---------- */
+function champ(titre,props,aide){const i=h("input",{type:"text",required:true,...props});return[h("label",{class:"champ"},h("span",{},titre),i,aide&&h("small",{},aide)),i]}
+function ecran(titre,texte,...suite){entete(false);$("main").replaceChildren(h("section",{class:"accueil"},h("h1",{},titre),h("p",{},texte),...suite))}
+function formulaire(champs,bouton,action){
+  const err=h("p",{class:"erreur",role:"alert"}),b=h("button",{class:"plein"},bouton);
+  const f=h("form",{onsubmit:async e=>{e.preventDefault();err.textContent="";b.disabled=true;try{await action()}catch(x){console.error(x);err.textContent=x instanceof Hors?"Le serveur ne répond pas. Vérifie ta connexion Internet.":x.message}b.disabled=false}},...champs,err,h("div",{},b));
+  return f;
+}
+function ecranEntree(nouveau){
+  if(!/^https?:\/\/[^ ]+\.[^ ]+/.test(C.url)||!C.cle||/COLLE/.test(C.url+C.cle))
+    return ecran("Encore une étape","Ouvre le fichier config.js et colles-y l'adresse et la clé publique de ton projet Supabase.");
+  const [lm,mail]=champ("Adresse e-mail",{type:"email",autocomplete:"email"});
+  const [lp,mdp]=champ("Mot de passe",{type:"password",minlength:"8",autocomplete:nouveau?"new-password":"current-password"},nouveau&&"8 caractères au minimum.");
+  const [ln,nom]=champ("Ton nom ou pseudo",{maxlength:"60",autocomplete:"nickname"});
+  const [lc,code]=champ("Code d'invitation",{autocomplete:"off",autocapitalize:"characters",placeholder:"XXXX-XXXX-XXXX"});
+  const id=()=>({email:mail.value.trim(),password:mdp.value});
+  const f=nouveau?formulaire([ln,lm,lp,lc],"Créer mon compte",async()=>{
+      const r=await req("/auth/v1/signup",{...json("POST",id()),libre:true});
+      if(!r.access_token)throw new Error("Le compte attend une confirmation par e-mail. Dans Supabase, désactive « Confirm email », supprime ce compte et recommence.");
+      await ouvrirSession(r);
+      try{await rpc("rejoindre",{code_saisi:code.value,nom_saisi:nom.value})}catch(e){ecranCode(nom.value);avis(e.message,8000);return}
+      await charger();
+    }):formulaire([lm,lp],"Se connecter",async()=>{
+      await ouvrirSession(await req("/auth/v1/token?grant_type=password",{...json("POST",id()),libre:true}));await charger();
+    });
+  ecran("Crée ton ambiance","Les ambiances de l'asso pour les GN, les jeux de rôle et les jeux immersifs.",f,
+    h("button",{class:"discret lien",onclick:()=>ecranEntree(!nouveau)},nouveau?"J'ai déjà un compte":"Je suis nouveau, j'ai un code d'invitation"));
+}
+function ecranCode(n=""){
+  const [ln,nom]=champ("Ton nom ou pseudo",{maxlength:"60",value:n}),[lc,code]=champ("Code d'invitation",{autocomplete:"off",placeholder:"XXXX-XXXX-XXXX"});
+  ecran("Il te faut un code","Ton compte est ouvert, mais il n'a pas accès aux ambiances. Demande le code d'invitation à un responsable de l'asso.",
+    formulaire([ln,lc],"Rejoindre l'asso",async()=>{await rpc("rejoindre",{code_saisi:code.value,nom_saisi:nom.value});await charger()}),
+    h("button",{class:"discret lien",onclick:quitter},"Changer de compte"));
+}
+async function quitter(){
+  if(gardes.size&&!await confirmer("Se déconnecter ?","Les sons gardés sur cet appareil seront effacés. Ils restent dans la bibliothèque de l'asso.","Se déconnecter"))return;
+  toutCouper();for(const v of [...voix.values()])tuer(v);
+  if(session&&enLigne)req("/auth/v1/logout?scope=local",{method:"POST"}).catch(()=>{});
+  session=role=actif=null;gns=[];bruts=new Map();gardes=new Set();for(const u of urls.values())URL.revokeObjectURL(u);urls.clear();
+  await tx(["jeux","sons","reglages"],"readwrite",t=>{t.objectStore("jeux").clear();t.objectStore("sons").clear();const r=t.objectStore("reglages");r.delete("session");r.delete("moi")}).catch(echec);
+  ecranEntree();
+}
+async function panneauMembres(){
+  const [m,codes]=await Promise.all([req("/rest/v1/membres?select=user_id,nom,role&order=nom"),rpc("codes_invitation")]);
+  const err=h("p",{class:"erreur",role:"alert"}),essai=fn=>async e=>{err.textContent="";try{await fn(e)}catch(x){err.textContent=x instanceof Hors?"Le serveur ne répond pas.":x.message;return false}return true};
+  const ligneCode=(r,titre)=>h("div",{class:"code"},h("span",{},titre),h("code",{"data-code":r},codes.find(c=>c.role===r).code));
+  const lignesM=m.map(x=>{
+    const s=h("select",{"aria-label":"Rôle de "+x.nom},["membre","responsable"].map(r=>h("option",{value:r,selected:x.role===r},r==="membre"?"Membre":"Responsable")));
+    s.onchange=async()=>{const ok=await essai(async()=>{const r=await req("/rest/v1/membres?user_id=eq."+x.user_id,json("PATCH",{role:s.value},{Prefer:"return=representation"}));if(!r.length)throw new Error("Changement refusé.");x.role=s.value})();if(!ok)s.value=x.role;else if(x.user_id===session.uid&&x.role!=="responsable"){$("dlg").close();charger()}};
+    const moi=x.user_id===session.uid,l=h("div",{class:"membre"},h("span",{},x.nom+(moi?" (toi)":"")),s,moi?h("span"):h("button",{type:"button",class:"danger",onclick:async e=>{
+      const b=e.currentTarget;if(!b.dataset.sur){b.dataset.sur="1";b.textContent="Confirmer";return}
+      if(await essai(()=>req("/rest/v1/membres?user_id=eq."+x.user_id,{method:"DELETE"}))())l.remove();
+    }},"Retirer"));return l;
+  });
+  await fenetre(h("h2",{},"Membres de l'asso"),h("div",{class:"liste-membres"},lignesM),
+    h("h3",{},"Codes d'invitation"),h("p",{},"À donner aux nouveaux avec l'adresse du site. Le code responsable permet de tout modifier."),
+    ligneCode("membre","Membre"),ligneCode("responsable","Responsable"),err,
+    h("div",{class:"actions"},h("button",{type:"button",class:"gauche",onclick:essai(async()=>{for(const c of await rpc("codes_invitation",{renouveler:true}))$("dlg").querySelector("[data-code="+c.role+"]").textContent=c.code})},"Changer les codes"),h("button",{class:"plein",value:"ok"},"Fermer")));
+}
+
+/* ---------- jeux ---------- */
+const GENRES=["GN","Jeu de rôle","Jeu immersif"];
+async function ficheJeu(titre,nom,genre,ok){
+  const i=h("input",{type:"text",value:nom,maxlength:"80",required:true,autofocus:true});
+  const t=h("select",{},GENRES.map(x=>h("option",{value:x,selected:x===genre},x)));
+  const p=fenetre(h("h2",{},titre),h("label",{},h("span",{},"Nom"),i),h("label",{},h("span",{},"Type de jeu"),t),h("div",{class:"actions"},annuler(),h("button",{class:"plein",value:"ok"},ok)));
+  i.select();return await p==="ok"&&i.value.trim()?{nom:i.value.trim(),genre:t.value}:null;
+}
+const creerJeu=async b=>{const r=await req("/rest/v1/jeux",json("POST",b,{Prefer:"return=representation"}));actif=reg.actif=r[0].id;majReg();remplacer(r[0])};
+async function nouveauJeu(){const f=await ficheJeu("Nouveau jeu","","GN","Créer");if(f)await creerJeu(f).catch(echec)}
+async function reglerJeu(g){const f=await ficheJeu("Modifier le jeu",g.nom,g.genre,"Enregistrer");if(f)await modifier(g.id,b=>Object.assign(b,f)).catch(echec)}
+async function oublier(ids){
+  for(const id of ids){const v=voix.get(id);if(v)tuer(v);for(const c of [...coups])if(c.p.id===id){finir(c.a);coups.delete(c)}
+    if(urls.has(id)){URL.revokeObjectURL(urls.get(id));urls.delete(id)}gardes.delete(id);delete vols[id]}
+  majVols();await tx(["sons"],"readwrite",t=>ids.forEach(id=>t.objectStore("sons").delete(id))).catch(echec);
+}
+const effacerFichiers=chemins=>chemins.length?req("/storage/v1/object/sons",json("DELETE",{prefixes:chemins})):null;
+async function supprimerJeu(g){
+  if(!await confirmer("Supprimer « "+g.nom+" » pour toute l'asso ?","Ses "+g.sons.length+" sons et ses scènes seront effacés de la bibliothèque commune. Sans fichier de sauvegarde, vous ne pourrez pas revenir en arrière.","Supprimer le jeu"))return;
+  try{
+    const ids=bruts.get(g.id).sons.map(p=>p.id);
+    const r=await req("/rest/v1/jeux?id=eq."+g.id,{method:"DELETE",headers:{Prefer:"return=representation"}});if(!r.length)throw new Error("Ce jeu n'a pas pu être supprimé.");
+    await effacerFichiers(ids.map(id=>g.id+"/"+id+".mp3"));await oublier(ids);actif=null;await charger();
+  }catch(e){echec(e);charger(true)}
+}
+
+/* ---------- ajout de sons ---------- */
+const LIMITE=1e9;let utilise=0;
+async function majPlace(){
+  if(!enLigne)return $("place").textContent="Sons gardés sur cet appareil : "+gardes.size;
+  try{utilise=await rpc("place_utilisee");$("place").textContent="Bibliothèque : "+(utilise?poids(utilise):"0 Mo")+" sur 1 Go"}catch(e){$("place").textContent=""}
+}
+function mesurer(f){return new Promise((ok,ko)=>{
+  const u=URL.createObjectURL(f),a=new Audio(),fin=(fn,x)=>{clearTimeout(t);a.onerror=a.onloadedmetadata=null;a.removeAttribute("src");URL.revokeObjectURL(u);fn(x)};
+  const t=setTimeout(()=>fin(ko,new Error("lecture trop longue")),15000);
+  a.preload="metadata";a.onloadedmetadata=()=>fin(ok,a.duration);a.onerror=()=>fin(ko,new Error("format non lisible"));a.src=u;
+})}
+const OUVRIER=`onmessage=e=>{const{lame,canaux}=e.data;importScripts(lame);const n=canaux.length,enc=new lamejs.Mp3Encoder(n,44100,n>1?96:64),L=canaux[0].length,T=1152,bouts=[];
+const c=canaux.map(()=>new Int16Array(T));let dernier=0;
+for(let i=0;i<L;i+=T){const m=Math.min(T,L-i);for(let k=0;k<n;k++){const s=canaux[k];for(let j=0;j<m;j++){const v=Math.max(-1,Math.min(1,s[i+j]));c[k][j]=v<0?v*32768:v*32767}}
+const d=enc.encodeBuffer(...c.map(x=>x.subarray(0,m)));if(d.length)bouts.push(new Uint8Array(d));if(i/L-dernier>.05){dernier=i/L;postMessage({fait:dernier})}}
+const d=enc.flush();if(d.length)bouts.push(new Uint8Array(d));postMessage({mp3:new Blob(bouts,{type:"audio/mpeg"})})}`;
+/* Un MP3 déjà léger part tel quel ; tout le reste devient un MP3 à 96 kbit/s, lisible partout. */
+async function preparer(f,nom){
+  const d=await mesurer(f);
+  if(/\.mp3$/i.test(nom)&&isFinite(d)&&f.size*8/d<=165000&&f.size<=50e6)return{mp3:new Blob([f],{type:"audio/mpeg"}),duree:d};
+  if(d>1200)throw new Error("plus de 20 minutes : raccourcis-le, ou convertis-le d'abord en MP3 à 128 kbit/s");
+  let b;try{b=await new OfflineAudioContext(2,1,44100).decodeAudioData(await f.arrayBuffer())}catch(e){throw new Error("format non lisible")}
+  const canaux=[b.getChannelData(0).slice()];
+  if(b.numberOfChannels>1){const g=canaux[0],r=b.getChannelData(1);let ecart=0;for(let i=0;i<g.length;i+=97)ecart=Math.max(ecart,Math.abs(g[i]-r[i]));if(ecart>.001)canaux.push(r.slice())}
+  const u=URL.createObjectURL(new Blob([OUVRIER],{type:"text/javascript"})),w=new Worker(u);
+  try{
+    const mp3=await new Promise((ok,ko)=>{
+      w.onmessage=e=>e.data.mp3?ok(e.data.mp3):avis("Compression de « "+nom+" » : "+Math.round(e.data.fait*100)+" %",120000);
+      w.onerror=e=>ko(new Error("compression impossible"));
+      w.postMessage({lame:new URL("lame.min.js",location.href).href,canaux},canaux.map(c=>c.buffer));
+    });
+    return{mp3,duree:b.duration};
+  }finally{w.terminate();URL.revokeObjectURL(u)}
+}
+async function envoyer(gid,f,nom){
+  const{mp3,duree}=await preparer(f,nom);
+  if(utilise+mp3.size>LIMITE){const e=new Error("La bibliothèque de l'asso est pleine (1 Go). Supprime d'anciens sons.");e.plein=true;throw e}
+  const id=crypto.randomUUID();
+  await req("/storage/v1/object/sons/"+gid+"/"+id+".mp3",{method:"POST",body:mp3,headers:{"Content-Type":"audio/mpeg","Cache-Control":"max-age=31536000"}});
+  utilise+=mp3.size;
+  await tx(["sons"],"readwrite",t=>t.objectStore("sons").put(mp3,id)).then(()=>gardes.add(id),()=>{});
+  return{id,taille:mp3.size,duree};
+}
+async function ajouter(files,type){
+  const g=gn();if(!g||!files.length||!peut())return;
+  if(occupe)return avis("Un transfert est déjà en cours.");
+  occupe=true;const refus=[];let n=0;
+  try{
+    for(const [i,f] of files.entries()){
+      avis("Ajout de « "+f.name+" » ("+(i+1)+" sur "+files.length+")…",300000);
+      let r;
+      try{r=await envoyer(g.id,f,f.name)}catch(e){if(e instanceof Hors||e.plein||e.statut)throw e;refus.push(f.name+" ("+e.message+")");continue}
+      const p={id:r.id,nom:f.name.replace(/\.[^.]+$/,"").replace(/_/g," ").slice(0,120),type,vol:70,mode:"fondue",duree:r.duree,taille:r.taille};
+      try{await modifier(g.id,b=>b.sons.push(p));n++}catch(e){effacerFichiers([g.id+"/"+r.id+".mp3"]).catch(()=>{});throw e}
+    }
+    avis((n?n+(n>1?" sons ajoutés.":" son ajouté."):"Aucun son ajouté.")+(refus.length?"\nRefusé : "+refus.join(", "):""),refus.length?12000:3000);
+  }catch(e){echec(e)}finally{occupe=false;majPlace()}
+}
+async function reglerSon(p){
+  const g=gn(),meme=g.sons.filter(x=>x.type===p.type),rang=meme.indexOf(p);
+  const nom=h("input",{type:"text",value:p.nom,maxlength:"120",required:true});
+  const opt=(v,t,s)=>h("option",{value:v,selected:s},t);
+  const mode=h("select",{},Object.entries(MODES).map(([k,t])=>opt(k,t,p.mode===k)));
+  const type=h("select",{},opt("ambiance","Ambiances",p.type==="ambiance"),opt("bruitage","Bruitages",p.type==="bruitage"));
+  const place=h("select",{},meme.map((_,i)=>opt(String(i),String(i+1),i===rang)));
+  const lmode=h("label",{},h("span",{},"Lecture"),mode),lplace=h("label",{},h("span",{},"Position dans la liste"),place);
+  const suit=()=>{lmode.hidden=type.value!=="ambiance";lplace.hidden=type.value!==p.type};type.onchange=suit;suit();
+  const r=await fenetre(h("h2",{},"Régler le son"),h("label",{},h("span",{},"Nom"),nom),lmode,h("label",{},h("span",{},"Ranger dans"),type),lplace,
+    h("p",{},"Le volume actuel ("+p.vol+" %) deviendra le volume de départ pour toute l'asso."),
+    h("div",{class:"actions"},!g.verrou&&h("button",{class:"danger gauche",value:"suppr",formnovalidate:true},"Supprimer"),annuler(),h("button",{class:"plein",value:"ok"},"Enregistrer")));
+  try{
+    if(r==="suppr"){
+      if(!await confirmer("Supprimer « "+p.nom+" » pour toute l'asso ?","Il disparaîtra aussi des scènes.","Supprimer le son"))return;
+      await modifier(g.id,b=>{b.sons=b.sons.filter(x=>x.id!==p.id);for(const s of b.scenes)delete s.mix[p.id]});
+      await effacerFichiers([g.id+"/"+p.id+".mp3"]);await oublier([p.id]);rendre();majPlace();
+    }else if(r==="ok"){
+      const change=type.value!==p.type;
+      await modifier(g.id,b=>{
+        const x=b.sons.find(x=>x.id===p.id);if(!x)throw new Error("Ce son a été supprimé par quelqu'un d'autre.");
+        Object.assign(x,{nom:nom.value.trim()||x.nom,mode:mode.value,type:type.value,vol:p.vol});
+        if(change||+place.value!==rang){b.sons=b.sons.filter(y=>y!==x);const autres=b.sons.filter(y=>y.type===x.type);const devant=change?null:autres[+place.value];devant?b.sons.splice(b.sons.indexOf(devant),0,x):b.sons.push(x)}
+        if(change)for(const s of b.scenes)delete s.mix[p.id];
+      });
+      if(change&&voix.has(p.id)){tuer(voix.get(p.id));majEtat()}
+    }
+  }catch(e){echec(e)}
+}
+
+/* ---------- scènes ---------- */
+function melange(g){const m={};for(const v of voix.values())if(v.cible&&g.sons.some(p=>p.id===v.p.id))m[v.p.id]=v.p.vol;return m}
+async function garderScene(){
+  const g=gn(),mix=melange(g),nom=await demanderNom("Garder ce mélange","Scène "+(g.scenes.length+1),"Garder");if(!nom)return;
+  const s={id:crypto.randomUUID(),nom,mix};
+  try{sceneActive=s.id;await modifier(g.id,b=>b.scenes.push(s))}catch(e){sceneActive=null;echec(e)}
+}
+function jouerScene(s){
+  const g=gn();
+  for(const v of [...voix.values()])if(!(v.p.id in s.mix))couper(v.p);
+  for(const p of g.sons)if(p.id in s.mix){p.vol=vols[p.id]=s.mix[p.id];lancer(p,true)}
+  sceneActive=s.id;majVols();majEtat();
+}
+async function reglerScene(s){
+  const g=gn(),mix=melange(g),n=Object.keys(mix).length,nom=h("input",{type:"text",value:s.nom,maxlength:"80",required:true});
+  const contenu=g.sons.filter(p=>p.id in s.mix).map(p=>p.nom+" ("+s.mix[p.id]+" %)").join(", ")||"aucun son";
+  const r=await fenetre(h("h2",{},"Régler la scène"),h("p",{},"Contient : "+contenu),h("label",{},h("span",{},"Nom"),nom),
+    n>0&&h("p",{},h("button",{value:"maj"},"Remplacer par ce qui joue maintenant")),
+    h("div",{class:"actions"},!g.verrou&&h("button",{class:"danger gauche",value:"suppr",formnovalidate:true},"Supprimer"),annuler(),h("button",{class:"plein",value:"ok"},"Enregistrer")));
+  if(!r||r==="suppr"&&!await confirmer("Supprimer la scène « "+s.nom+" » pour toute l'asso ?","Les sons restent dans le jeu.","Supprimer la scène"))return;
+  try{
+    await modifier(g.id,b=>{
+      if(r==="suppr"){b.scenes=b.scenes.filter(x=>x.id!==s.id);return}
+      const x=b.scenes.find(x=>x.id===s.id);if(!x)throw new Error("Cette scène a été supprimée par quelqu'un d'autre.");
+      x.nom=nom.value.trim()||x.nom;if(r==="maj"){x.mix=mix;sceneActive=s.id}
+    });
+  }catch(e){echec(e)}
+}
+
+/* ---------- fichiers .gn, les mêmes que ceux de la table hors ligne ---------- */
+async function exporter(g){
+  if(occupe)return avis("Un transfert est déjà en cours.");
+  occupe=true;
+  try{
+    const blobs=[];
+    for(const [i,p] of g.sons.entries()){avis("Préparation : "+(i+1)+" sur "+g.sons.length+"…",120000);blobs.push(gardes.has(p.id)&&await tx(["sons"],"readonly",t=>t.objectStore("sons").get(p.id))||await rapatrier(g,p.id))}
+    const desc=new TextEncoder().encode(JSON.stringify({id:g.id,nom:g.nom,genre:g.genre,verrou:g.verrou,cree:Date.now(),scenes:g.scenes,sons:g.sons.map((p,i)=>({...p,fichier:p.nom+".mp3",taille:blobs[i].size,mime:"audio/mpeg"}))}));
+    const n=new DataView(new ArrayBuffer(4));n.setUint32(0,desc.length);
+    const u=URL.createObjectURL(new Blob(["REGIEGN1",n.buffer,desc,...blobs]));
+    h("a",{href:u,download:(g.nom.replace(/[^\p{L}\p{N} _-]/gu,"").trim()||"Jeu")+".gn"}).click();setTimeout(()=>URL.revokeObjectURL(u),600000);
+    avis("Sauvegarde envoyée dans tes téléchargements.",6000);
+  }catch(e){echec(e)}finally{occupe=false}
+}
+async function importer(f){
+  if(!peut())return;if(occupe)return avis("Un transfert est déjà en cours.");
+  let g,pos;
+  try{
+    const tete=await f.slice(0,12).arrayBuffer();
+    if(new TextDecoder().decode(tete.slice(0,8))!=="REGIEGN1")throw 0;
+    pos=12+new DataView(tete).getUint32(8);g=JSON.parse(await f.slice(12,pos).text());
+    if(!Array.isArray(g.sons)||!Array.isArray(g.scenes)||pos+g.sons.reduce((s,p)=>s+p.taille,0)!==f.size)throw 0;
+  }catch(e){return avis("Ce fichier n'est pas une sauvegarde de la table, ou il est incomplet.",8000)}
+  occupe=true;const gid=crypto.randomUUID(),ids={},sons=[],refus=[];
+  try{
+    for(const [i,p] of g.sons.entries()){
+      avis("Envoi de « "+g.nom+" » : "+(i+1)+" sur "+g.sons.length+"…",300000);
+      const bout=f.slice(pos,pos+=p.taille,p.mime||"");
+      let r;try{r=await envoyer(gid,bout,p.fichier||p.nom)}catch(e){if(e instanceof Hors||e.plein||e.statut)throw e;refus.push(p.nom+" ("+e.message+")");continue}
+      ids[p.id]=r.id;sons.push({id:r.id,nom:String(p.nom).slice(0,120),type:p.type==="bruitage"?"bruitage":"ambiance",vol:+p.vol||0,mode:MODES[p.mode]?p.mode:"fondue",duree:r.duree,taille:r.taille});
+    }
+    const scenes=g.scenes.map(s=>({id:crypto.randomUUID(),nom:String(s.nom),mix:Object.fromEntries(Object.entries(s.mix).filter(([k])=>ids[k]).map(([k,v])=>[ids[k],+v]))}));
+    await creerJeu({id:gid,nom:String(g.nom).slice(0,100)+(gns.some(x=>x.nom===g.nom)?" (importé)":""),genre:GENRES.includes(g.genre)?g.genre:"GN",sons,scenes});
+    avis("« "+g.nom+" » est disponible pour toute l'asso."+(refus.length?"\nRefusé : "+refus.join(", "):""),refus.length?12000:5000);
+  }catch(e){effacerFichiers(sons.map(p=>gid+"/"+p.id+".mp3"))?.catch(()=>{});echec(e)}finally{occupe=false;majPlace()}
+}
+
+/* ---------- commandes ---------- */
+$("nouveau").onclick=nouveauJeu;$("importer").onclick=()=>$("fichierGn").click();$("tout").onclick=toutCouper;
+$("fichiers").onchange=e=>{const f=[...e.target.files];e.target.value="";ajouter(f,e.target.dataset.type)};
+$("fichierGn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)importer(f)};
+function majRegie(){$("general").value=reg.general;$("generalTxt").textContent=reg.general+" %";$("fondu").value=reg.fondu;$("fonduTxt").textContent=String(reg.fondu).replace(".",",")+" s"}
+$("general").oninput=e=>{reg.general=+e.target.value;majRegie();majReg()};
+$("fondu").oninput=e=>{reg.fondu=+e.target.value;majRegie();majReg()};
+addEventListener("keydown",e=>{
+  if($("dlg").open||e.ctrlKey||e.altKey||e.metaKey||e.repeat||e.target.matches("input:not([type=range]),select"))return;
+  if(e.key==="Escape")return toutCouper();
+  const g=gn();if(!g||!role)return;
+  const m=/^(?:Digit|Numpad)(\d)$/.exec(e.code);
+  if(m){const p=bruits(g)[(+m[1]+9)%10];if(p){e.preventDefault();coup(p)}return}
+  const s=e.key.length===1?g.scenes[TOUCHES.indexOf(e.key.toLowerCase())]:null;if(s)jouerScene(s);
+});
+addEventListener("dragover",e=>e.preventDefault());addEventListener("drop",e=>e.preventDefault());
+addEventListener("beforeunload",e=>{if(voix.size||coups.size||occupe)e.preventDefault()});
+/* Au retour sur la page, on reprend les nouveautés, sauf si on est en train de jouer. */
+let vuA=Date.now();
+document.addEventListener("visibilitychange",()=>{if(document.hidden||!role||Date.now()-vuA<60000||voix.size||coups.size||occupe||$("dlg").open)return;vuA=Date.now();charger(true)});
+
+(async()=>{
+  try{
+    db=await ouvrir();
+    reg={...reg,...await lireReg("reg")};vols=await lireReg("vols")||{};session=await lireReg("session")||null;
+    gardes=new Set(await tx(["sons"],"readonly",t=>t.objectStore("sons").getAllKeys()));
+    majRegie();
+  }catch(e){console.error(e);entete(false);return ecran("Le stockage est bloqué","Ouvre la page dans une fenêtre normale : la navigation privée empêche de garder les sons.")}
+  await charger();
+  if(enLigne&&role){const connus=new Set(gns.flatMap(g=>g.sons.map(p=>p.id)));const perdus=[...gardes].filter(id=>!connus.has(id));if(perdus.length)await oublier(perdus)}
+})();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(e=>console.warn(e));
+</script>
+</body>
+</html>
