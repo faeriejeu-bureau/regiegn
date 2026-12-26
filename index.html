@@ -200,11 +200,27 @@ main{background:rgba(16,40,48,.62)}
 .piste,.pad{background:rgba(20,48,56,.78)}
 .piste.joue,.pad.joue{background:rgba(53,49,31,.88)}
 .marque small b{font-weight:400;color:#fff}
+
+/* ---- Banque de sons ---- */
+dialog.large{width:min(820px,calc(100vw - 24px))}
+.filtres{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:14px}
+.liste-banque{height:min(46vh,440px);overflow:auto;border-top:1px solid var(--trait);border-bottom:1px solid var(--trait);padding:6px 0}
+.liste-banque>p{padding:16px 6px;margin:0}
+.sonb{display:grid;grid-template-columns:44px minmax(0,1fr) 40px;gap:12px;align-items:center;padding:5px 6px;border-radius:4px}
+.sonb:hover{background:rgba(88,171,188,.1)}.sonb.joue{background:var(--lampe-fond)}
+.sonb .lect{width:44px;height:44px}
+dialog .sonb label{display:flex;gap:12px;align-items:center;margin:0;cursor:pointer;min-height:44px}
+.sonb input{width:20px;height:20px;accent-color:var(--bleu);flex:none}
+dialog .sonb label span{font:600 18px/1.25 var(--corps);letter-spacing:0;margin:0;color:var(--texte);overflow-wrap:anywhere}
+.sonb small{display:block;font-weight:400;font-size:16px;color:var(--doux)}
+.remplir{justify-content:flex-start;margin:12px 0 0}
+.deux{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+@media(max-width:640px){.filtres{grid-template-columns:1fr 1fr}.filtres input{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <header class="marque"><span>⚔︎ Crée ton ambiance ⚔︎<small><b>Association Faérie</b> · Le son de nos aventures</small></span><div id="compte"></div></header>
-<nav hidden class="onglets" aria-label="Mes jeux"><div role="tablist" id="tabs"></div><button class="discret" id="nouveau">+ Nouveau jeu</button><button class="discret" id="importer">Importer</button></nav>
+<nav hidden class="onglets" aria-label="Mes jeux"><div role="tablist" id="tabs"></div><button class="discret" id="nouveau">+ Nouveau jeu</button><button class="discret" id="importer">Importer</button><button class="discret" id="ouvrirBanque">Banque de sons</button></nav>
 <main id="main"></main>
 <footer hidden class="regie">
   <label>Volume <input type="range" id="general" min="0" max="100"><span class="pct" id="generalTxt"></span></label>
@@ -341,34 +357,39 @@ async function charger(silence){
 
 /* ---------- sons : lecture depuis l'appareil, sinon depuis le serveur ---------- */
 const urls=new Map(),arrivees=new Map();
-const chemin=(g,id)=>"sons/"+g.id+"/"+id+".mp3";
-function rapatrier(g,id){
-  if(!arrivees.has(id))arrivees.set(id,(async()=>{
-    const b=await req("/storage/v1/object/authenticated/"+chemin(g,id),{},true);
-    await tx(["sons"],"readwrite",t=>t.objectStore("sons").put(b,id));gardes.add(id);majGarde();return b;
-  })().finally(()=>arrivees.delete(id)));
-  return arrivees.get(id);
+/* Un son de la banque commune n'a qu'un fichier, quel que soit le nombre de jeux qui s'en servent. */
+const fid=p=>p.banque||p.id;
+const lieu=(g,p)=>p.banque?"banque/"+p.banque+".mp3":g.id+"/"+p.id+".mp3";
+function rapatrier(f,chemin){
+  if(!arrivees.has(f))arrivees.set(f,(async()=>{
+    const b=await req("/storage/v1/object/authenticated/sons/"+chemin,{},true);
+    await tx(["sons"],"readwrite",t=>t.objectStore("sons").put(b,f));gardes.add(f);majGarde();return b;
+  })().finally(()=>arrivees.delete(f)));
+  return arrivees.get(f);
+}
+async function urlFichier(f,chemin){
+  if(!urls.has(f)){
+    const b=gardes.has(f)&&await tx(["sons"],"readonly",t=>t.objectStore("sons").get(f))||await rapatrier(f,chemin);
+    if(!urls.has(f))urls.set(f,URL.createObjectURL(b));
+  }
+  return urls.get(f);
 }
 async function urlSon(id){
-  if(!urls.has(id)){
-    let b=gardes.has(id)?await tx(["sons"],"readonly",t=>t.objectStore("sons").get(id)):null;
-    if(!b){const g=gns.find(g=>g.sons.some(p=>p.id===id));if(!g)throw new Error("son introuvable");b=await rapatrier(g,id)}
-    if(!urls.has(id))urls.set(id,URL.createObjectURL(b));
-  }
-  return urls.get(id);
+  for(const g of gns)for(const p of g.sons)if(p.id===id)return urlFichier(fid(p),lieu(g,p));
+  throw new Error("son introuvable");
 }
 async function garderJeu(g){
-  const manque=g.sons.filter(p=>!gardes.has(p.id));if(!manque.length||occupe)return;
+  const manque=g.sons.filter(p=>!gardes.has(fid(p)));if(!manque.length||occupe)return;
   occupe=true;let n=0;
   try{
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-    for(const p of manque){avis("Téléchargement : "+(++n)+" sur "+manque.length+"…",120000);await rapatrier(g,p.id)}
+    for(const p of manque){avis("Téléchargement : "+(++n)+" sur "+manque.length+"…",120000);await rapatrier(fid(p),lieu(g,p))}
     avis("« "+g.nom+" » est prêt à jouer sans Internet sur cet appareil.",7000);
   }catch(e){echec(e)}finally{occupe=false;majGarde()}
 }
 function majGarde(){
   const b=$("garderJeu"),g=gn();if(!b||!g)return;
-  const n=g.sons.filter(p=>gardes.has(p.id)).length;
+  const n=g.sons.filter(p=>gardes.has(fid(p))).length;
   b.disabled=n===g.sons.length||!enLigne;
   b.textContent=!g.sons.length?"Aucun son":n===g.sons.length?"Prêt hors ligne":"Garder hors ligne ("+n+"/"+g.sons.length+")";
 }
@@ -487,7 +508,7 @@ function entete(dedans){
 function rendre(){
   const g=gn(),P=peut();lignes.clear();entete(true);
   $("tabs").replaceChildren(...gns.map(x=>h("button",{class:"onglet",role:"tab","aria-selected":String(x.id===actif),"data-id":x.id,title:x.nom,onclick:()=>{actif=reg.actif=x.id;majReg();rendre()}},x.nom)));
-  $("nouveau").hidden=$("importer").hidden=!P;
+  $("nouveau").hidden=$("importer").hidden=!P;$("ouvrirBanque").hidden=!enLigne;
   if(!g){$("main").replaceChildren(h("section",{class:"accueil"},h("h1",{},"Aucun jeu pour l'instant"),h("p",{},P?"Crée un premier jeu, ou importe un fichier .gn enregistré avec la table hors ligne.":"Les jeux apparaîtront ici dès qu'un responsable en aura ajouté un."),P&&h("div",{},h("button",{class:"plein",onclick:nouveauJeu},"Créer un jeu"),h("button",{onclick:()=>$("fichierGn").click()},"Importer un fichier .gn"))));majEtat();return}
   const A=ambiances(g),B=bruits(g),M=melanges(g),O=sousActif(g);
   $("main").replaceChildren(...[
@@ -516,8 +537,8 @@ function rendre(){
 function zone(type,titre,contenu,aide){
   const P=peut(),ajout=()=>{$("fichiers").dataset.type=type;$("fichiers").click()};
   const z=h("section",{class:"zone","data-zone":type},
-    h("div",{class:"titre2"},h("h2",{},titre),contenu&&P&&h("button",{onclick:ajout},"Ajouter des sons")),
-    contenu||h("div",{class:"vide"},h("p",{},P?aide:"Rien ici pour l'instant."),P&&h("button",{class:"plein",onclick:ajout},"Choisir des fichiers")));
+    h("div",{class:"titre2"},h("h2",{},titre),contenu&&P&&h("button",{onclick:()=>ouvrirBanque(type).catch(echec)},"Banque"),contenu&&P&&h("button",{onclick:ajout},"Ajouter des sons")),
+    contenu||h("div",{class:"vide"},h("p",{},P?aide:"Rien ici pour l'instant."),P&&h("div",{class:"deux"},h("button",{class:"plein",onclick:ajout},"Choisir des fichiers"),h("button",{onclick:()=>ouvrirBanque(type).catch(echec)},"Piocher dans la banque"))));
   if(P){
     z.addEventListener("dragover",e=>{e.preventDefault();z.classList.add("survol")});
     z.addEventListener("dragleave",e=>{if(!z.contains(e.relatedTarget))z.classList.remove("survol")});
@@ -665,18 +686,19 @@ async function ficheJeu(titre,nom,genre,ok){
 const creerJeu=async b=>{const r=await req("/rest/v1/jeux",json("POST",b,{Prefer:"return=representation"}));actif=reg.actif=r[0].id;majReg();remplacer(r[0])};
 async function nouveauJeu(){const f=await ficheJeu("Nouveau jeu","","GN","Créer");if(f)await creerJeu(f).catch(echec)}
 async function reglerJeu(g){const f=await ficheJeu("Modifier le jeu",g.nom,g.genre,"Enregistrer");if(f)await modifier(g.id,b=>Object.assign(b,f)).catch(echec)}
-async function oublier(ids){
-  for(const id of ids){const v=voix.get(id);if(v)tuer(v);for(const c of [...coups])if(c.p.id===id){finir(c.a);coups.delete(c)}
-    if(urls.has(id)){URL.revokeObjectURL(urls.get(id));urls.delete(id)}gardes.delete(id);delete vols[id]}
-  majVols();await tx(["sons"],"readwrite",t=>ids.forEach(id=>t.objectStore("sons").delete(id))).catch(echec);
+async function oublier(sons){
+  const ids=new Set(sons.map(p=>p.id)),utiles=new Set(gns.flatMap(g=>g.sons.filter(p=>!ids.has(p.id)).map(fid))),perdus=[...new Set(sons.map(fid))].filter(f=>!utiles.has(f));
+  for(const id of ids){const v=voix.get(id);if(v)tuer(v);for(const c of [...coups])if(c.p.id===id){finir(c.a);coups.delete(c)}delete vols[id]}
+  for(const f of perdus){if(urls.has(f)){URL.revokeObjectURL(urls.get(f));urls.delete(f)}gardes.delete(f)}
+  majVols();await tx(["sons"],"readwrite",t=>perdus.forEach(f=>t.objectStore("sons").delete(f))).catch(echec);
 }
 const effacerFichiers=chemins=>chemins.length?req("/storage/v1/object/sons",json("DELETE",{prefixes:chemins})):null;
 async function supprimerJeu(g){
   if(!await confirmer("Supprimer « "+g.nom+" » pour toute l'asso ?","Ses "+g.sons.length+" sons et ses scènes seront effacés de la bibliothèque commune. Sans fichier de sauvegarde, vous ne pourrez pas revenir en arrière.","Supprimer le jeu"))return;
   try{
-    const ids=bruts.get(g.id).sons.map(p=>p.id);
+    const partis=bruts.get(g.id).sons;
     const r=await req("/rest/v1/jeux?id=eq."+g.id,{method:"DELETE",headers:{Prefer:"return=representation"}});if(!r.length)throw new Error("Ce jeu n'a pas pu être supprimé.");
-    await effacerFichiers(ids.map(id=>g.id+"/"+id+".mp3"));await oublier(ids);actif=null;await charger();
+    await effacerFichiers(partis.filter(p=>!p.banque).map(p=>lieu(g,p)));await oublier(partis);actif=null;await charger();
   }catch(e){echec(e);charger(true)}
 }
 
@@ -752,9 +774,9 @@ async function reglerSon(p){
     h("div",{class:"actions"},!g.verrou&&h("button",{class:"danger gauche",value:"suppr",formnovalidate:true},"Supprimer"),annuler(),h("button",{class:"plein",value:"ok"},"Enregistrer")));
   try{
     if(r==="suppr"){
-      if(!await confirmer("Supprimer « "+p.nom+" » pour toute l'asso ?","Il disparaîtra aussi des mélanges et de toutes les scènes.","Supprimer le son"))return;
+      if(!await confirmer((p.banque?"Retirer « "+p.nom+" » de ce jeu ?":"Supprimer « "+p.nom+" » pour toute l'asso ?"),"Il disparaîtra aussi des mélanges et de toutes les scènes."+(p.banque?" Il restera dans la banque de sons.":""),"Supprimer le son"))return;
       await modifier(g.id,b=>{b.sons=b.sons.filter(x=>x.id!==p.id);for(const s of b.scenes)delete s.mix[p.id]});
-      await effacerFichiers([g.id+"/"+p.id+".mp3"]);await oublier([p.id]);rendre();majPlace();
+      if(!p.banque)await effacerFichiers([lieu(g,p)]);await oublier([p]);rendre();majPlace();
     }else if(r==="ok"){
       const change=type.value!==p.type;
       await modifier(g.id,b=>{
@@ -765,6 +787,121 @@ async function reglerSon(p){
       });
       if(change&&voix.has(p.id)){tuer(voix.get(p.id));majEtat()}
     }
+  }catch(e){echec(e)}
+}
+
+/* ---------- banque de sons commune : un seul fichier, utilisable dans tous les jeux ---------- */
+const CATEGORIES=["Nature","Météo","Lieux","Créatures","Musique","Objets et actions","Frayeur","Autre"];
+let banque=[],filtre={texte:"",categorie:"",type:""};
+const essai=new Audio();let essaiId=null;
+function couperEssai(){essai.pause();essaiId=null;document.querySelectorAll(".sonb.joue").forEach(e=>{e.classList.remove("joue");e.querySelector(".lect").replaceChildren(icone("play"))})}
+essai.onended=couperEssai;
+async function lireBanque(){
+  try{banque=await req("/rest/v1/banque?select=*&order=nom")}
+  catch(e){if(e.statut===404||/^(PGRST205|42P01)$/.test(e.code))throw new Error("Il manque l'ajout dans Supabase : lance le fichier ajout-banque.sql.");throw e}
+}
+const sansAccent=t=>t.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
+async function ouvrirBanque(type){
+  if(!enLigne)return avis("La banque de sons demande Internet.");
+  if(type!==undefined)filtre={texte:"",categorie:"",type};
+  await lireBanque();
+  const choisis=new Set();
+  for(;;){
+    const g=gn(),P=peut(),o=g&&sousActif(g);
+    const deja=b=>g&&g.sons.some(p=>p.banque===b.id&&(!o||(p.onglets||[]).includes(o.id)));
+    const liste=h("div",{class:"liste-banque"}),bouton=h("button",{class:"plein",value:"prendre"});
+    const compter=()=>{bouton.disabled=!choisis.size;bouton.textContent=!choisis.size?"Coche les sons à ajouter":"Ajouter "+choisis.size+(choisis.size>1?" sons":" son")+(o?" à la scène":" au jeu")};
+    const montrer=()=>{
+      const t=sansAccent(filtre.texte),l=banque.filter(b=>(!filtre.type||b.type===filtre.type)&&(!filtre.categorie||b.categorie===filtre.categorie)&&(!t||sansAccent(b.nom+" "+b.categorie).includes(t)));
+      liste.replaceChildren(...(l.length?l.map(b=>{
+        const ici=deja(b),e=h("div",{class:"sonb"+(essaiId===b.id?" joue":""),"data-son":b.id},
+          h("button",{type:"button",class:"lect","aria-label":"Écouter "+b.nom,onclick:()=>ecouterEssai(b,e)},icone(essaiId===b.id?"stop":"play")),
+          h("label",{},P&&g?h("input",{type:"checkbox",checked:ici||choisis.has(b.id),disabled:ici,onchange:x=>{x.target.checked?choisis.add(b.id):choisis.delete(b.id);compter()}}):null,
+            h("span",{},b.nom,h("small",{},b.categorie+" · "+duree(b.duree)+(ici?" · déjà là":"")))),
+          P?h("button",{class:"discret regl","aria-label":"Régler "+b.nom,value:"regler:"+b.id},icone("regl")):h("span"));
+        return e}):[h("p",{class:"infos"},banque.length?"Aucun son ne correspond.":"La banque est vide pour l'instant."+(P?" Ajoute des fichiers, ou partage les sons d'un jeu.":""))]));
+    };
+    const selection=(cle,vide,vals)=>h("select",{"aria-label":vide,onchange:e=>{filtre[cle]=e.target.value;montrer()}},[["",vide],...vals].map(([v,t])=>h("option",{value:v,selected:filtre[cle]===v},t)));
+    const r0=fenetre(h("h2",{},"Banque de sons"),
+      h("div",{class:"filtres"},h("input",{type:"text",placeholder:"Rechercher un son","aria-label":"Rechercher un son",value:filtre.texte,oninput:e=>{filtre.texte=e.target.value;montrer()},onkeydown:e=>{if(e.key==="Enter")e.preventDefault()}}),
+        selection("categorie","Toutes les catégories",CATEGORIES.map(c=>[c,c])),selection("type","Ambiances et bruitages",[["ambiance","Ambiances"],["bruitage","Bruitages"]])),
+      liste,
+      P&&h("div",{class:"actions remplir"},h("button",{value:"fichiers"},"Importer dans la banque"),g&&g.sons.some(p=>!p.banque)?h("button",{value:"partager"},"Partager les sons de ce jeu"):null),
+      h("div",{class:"actions"},h("button",{value:"fermer"},"Fermer"),P&&g?bouton:null));
+    $("dlg").classList.add("large");montrer();compter();
+    const r=await r0;$("dlg").classList.remove("large");couperEssai();
+    if(r==="prendre"&&choisis.size)return piocher(g,[...choisis]);
+    if(r==="fichiers"){$("fichiers").dataset.type="banque";$("fichiers").click();return}
+    if(r==="partager")await partagerSons(g);
+    else if(r.startsWith("regler:"))await reglerBanque(banque.find(b=>b.id===r.slice(7)));
+    else return;
+  }
+}
+async function ecouterEssai(b,e){
+  if(essaiId===b.id)return couperEssai();
+  couperEssai();essaiId=b.id;e.classList.add("joue");e.querySelector(".lect").replaceChildren(icone("stop"));
+  try{const u=await urlFichier(b.id,"banque/"+b.id+".mp3");if(essaiId!==b.id)return;essai.src=u;essai.volume=courbe(reg.general);await essai.play()}
+  catch(x){if(x.name!=="AbortError"&&essaiId===b.id){couperEssai();echec(x)}}
+}
+async function piocher(g,ids){
+  const o=sousActif(g);
+  try{
+    await modifier(g.id,j=>{for(const id of ids){
+      const b=banque.find(b=>b.id===id),p=j.sons.find(p=>p.banque===id);
+      if(p){if(o&&!(p.onglets||[]).includes(o.id))p.onglets=[...(p.onglets||[]),o.id]}
+      else j.sons.push({id:crypto.randomUUID(),banque:id,nom:b.nom,type:b.type,vol:70,mode:"fondue",duree:b.duree,taille:b.taille,...(o?{onglets:[o.id]}:{})});
+    }});
+    avis(ids.length+(ids.length>1?" sons ajoutés":" son ajouté")+" depuis la banque.",4000);
+  }catch(e){echec(e)}
+}
+const versBanque=b=>req("/rest/v1/banque",json("POST",b,{Prefer:"return=minimal"}));
+async function ajouterBanque(files){
+  if(!files.length||!peut())return;if(occupe)return avis("Un transfert est déjà en cours.");
+  occupe=true;const refus=[];let n=0;
+  try{
+    for(const [i,f] of files.entries()){
+      avis("Ajout de « "+f.name+" » à la banque ("+(i+1)+" sur "+files.length+")…",300000);
+      let r;try{r=await envoyer("banque",f,f.name)}catch(e){if(e instanceof Hors||e.plein||e.statut)throw e;refus.push(f.name+" ("+e.message+")");continue}
+      try{await versBanque({id:r.id,nom:f.name.replace(/\.[^.]+$/,"").replace(/_/g," ").slice(0,120),type:r.duree>20?"ambiance":"bruitage",categorie:filtre.categorie||"Autre",duree:r.duree,taille:r.taille});n++}
+      catch(e){effacerFichiers(["banque/"+r.id+".mp3"]).catch(()=>{});throw e}
+    }
+    avis((n?n+(n>1?" sons ajoutés":" son ajouté")+" à la banque.":"Aucun son ajouté.")+(refus.length?"\nRefusé : "+refus.join(", "):""),refus.length?12000:4000);
+  }catch(e){echec(e)}finally{occupe=false;majPlace()}
+  if(n)await ouvrirBanque().catch(echec);
+}
+/* Le son passe du jeu à la banque : le fichier n'est jamais stocké deux fois. */
+async function partagerSons(g){
+  const libres=g.sons.filter(p=>!p.banque),cases=new Map(libres.map(p=>[p.id,h("input",{type:"checkbox",checked:true})]));
+  const cat=h("select",{},CATEGORIES.map(c=>h("option",{value:c,selected:c===(filtre.categorie||"Autre")},c)));
+  if(await fenetre(h("h2",{},"Partager dans la banque"),h("p",{},"Ces sons resteront dans « "+g.nom+" » et pourront servir dans les autres jeux, sans prendre plus de place."),
+    h("div",{class:"choix"},libres.map(p=>h("label",{},cases.get(p.id),h("span",{},p.nom)))),h("label",{},h("span",{},"Catégorie"),cat),
+    h("div",{class:"actions"},annuler(),h("button",{class:"plein",value:"ok"},"Partager")))!=="ok")return;
+  if(occupe)return avis("Un transfert est déjà en cours.");
+  occupe=true;let n=0;const l=libres.filter(p=>cases.get(p.id).checked);
+  try{
+    for(const p of l){
+      avis("Partage : "+(n+1)+" sur "+l.length+"…",120000);
+      const de=g.id+"/"+p.id+".mp3",vers="banque/"+p.id+".mp3";
+      try{await req("/storage/v1/object/copy",json("POST",{bucketId:"sons",sourceKey:de,destinationKey:vers}))}catch(e){if(!/exist|duplicate/i.test(e.message+e.code))throw e}
+      if(!banque.some(b=>b.id===p.id))await versBanque({id:p.id,nom:p.nom,type:p.type,categorie:cat.value,duree:p.duree,taille:p.taille});
+      await modifier(g.id,b=>{const x=b.sons.find(x=>x.id===p.id);if(x)x.banque=p.id});
+      await effacerFichiers([de]);n++;
+    }
+    avis(n+(n>1?" sons partagés":" son partagé")+" dans la banque.",4000);
+  }catch(e){echec(e)}finally{occupe=false;majPlace()}
+  await lireBanque().catch(echec);
+}
+async function reglerBanque(b){
+  if(!b)return;const nom=h("input",{type:"text",value:b.nom,maxlength:"120",required:true}),opt=(l,v)=>l.map(([k,t])=>h("option",{value:k,selected:k===v},t));
+  const cat=h("select",{},opt(CATEGORIES.map(c=>[c,c]),b.categorie)),type=h("select",{},opt([["ambiance","Ambiance"],["bruitage","Bruitage"]],b.type));
+  const r=await fenetre(h("h2",{},"Régler ce son de la banque"),h("label",{},h("span",{},"Nom"),nom),h("label",{},h("span",{},"Catégorie"),cat),h("label",{},h("span",{},"Type"),type),
+    h("div",{class:"actions"},h("button",{class:"danger gauche",value:"suppr",formnovalidate:true},"Supprimer"),annuler(),h("button",{class:"plein",value:"ok"},"Enregistrer")));
+  try{
+    if(r==="ok")await req("/rest/v1/banque?id=eq."+b.id,json("PATCH",{nom:nom.value.trim()||b.nom,categorie:cat.value,type:type.value},{Prefer:"return=minimal"}));
+    else if(r==="suppr"&&await confirmer("Supprimer « "+b.nom+" » de la banque ?","Il sera effacé pour toute l'asso.","Supprimer le son")){
+      await req("/rest/v1/banque?id=eq."+b.id,{method:"DELETE"});await effacerFichiers(["banque/"+b.id+".mp3"]);await oublier([{id:b.id}]);majPlace();
+    }
+    await lireBanque();
   }catch(e){echec(e)}
 }
 
@@ -838,8 +975,9 @@ function etatDirect(){
 async function completerLiens(e){
   const l=diff;if(Date.now()>(l.finLiens||0)-3600000){l.liens={};l.finLiens=Date.now()+12*3600000}
   const ids=[...new Set([...e.amb,...e.coups].map(x=>x.id).concat(e.pret))].filter(id=>!l.liens[id]);if(!ids.length)return false;
-  const ou=new Map(gns.flatMap(g=>g.sons.map(p=>[p.id,g.id+"/"+p.id+".mp3"]))),chemins=ids.map(id=>ou.get(id)).filter(Boolean);if(!chemins.length)return false;
-  for(const x of await req("/storage/v1/object/sign/sons",json("POST",{expiresIn:12*3600,paths:chemins})))if(x.signedURL)l.liens[x.path.split("/").pop().replace(".mp3","")]=x.signedURL;
+  const ou=new Map();for(const g of gns)for(const p of g.sons)if(ids.includes(p.id)){const c=lieu(g,p);ou.set(c,[...(ou.get(c)||[]),p.id])}
+  if(!ou.size)return false;
+  for(const x of await req("/storage/v1/object/sign/sons",json("POST",{expiresIn:12*3600,paths:[...ou.keys()]})))if(x.signedURL)for(const id of ou.get(x.path)||[])l.liens[id]=x.signedURL;
   ecrireReg("diff",l);return true;
 }
 async function pousser(){
@@ -889,8 +1027,8 @@ async function exporter(g){
   occupe=true;
   try{
     const blobs=[];
-    for(const [i,p] of g.sons.entries()){avis("Préparation : "+(i+1)+" sur "+g.sons.length+"…",120000);blobs.push(gardes.has(p.id)&&await tx(["sons"],"readonly",t=>t.objectStore("sons").get(p.id))||await rapatrier(g,p.id))}
-    const desc=new TextEncoder().encode(JSON.stringify({id:g.id,nom:g.nom,genre:g.genre,verrou:g.verrou,cree:Date.now(),scenes:g.scenes,onglets:g.onglets,sons:g.sons.map((p,i)=>({...p,fichier:p.nom+".mp3",taille:blobs[i].size,mime:"audio/mpeg"}))}));
+    for(const [i,p] of g.sons.entries()){avis("Préparation : "+(i+1)+" sur "+g.sons.length+"…",120000);blobs.push(gardes.has(fid(p))&&await tx(["sons"],"readonly",t=>t.objectStore("sons").get(fid(p)))||await rapatrier(fid(p),lieu(g,p)))}
+    const desc=new TextEncoder().encode(JSON.stringify({id:g.id,nom:g.nom,genre:g.genre,verrou:g.verrou,cree:Date.now(),scenes:g.scenes,onglets:g.onglets,sons:g.sons.map(({banque:_,...p},i)=>({...p,fichier:p.nom+".mp3",taille:blobs[i].size,mime:"audio/mpeg"}))}));
     const n=new DataView(new ArrayBuffer(4));n.setUint32(0,desc.length);
     const u=URL.createObjectURL(new Blob(["REGIEGN1",n.buffer,desc,...blobs]));
     h("a",{href:u,download:(g.nom.replace(/[^\p{L}\p{N} _-]/gu,"").trim()||"Jeu")+".gn"}).click();setTimeout(()=>URL.revokeObjectURL(u),600000);
@@ -921,8 +1059,8 @@ async function importer(f){
 }
 
 /* ---------- commandes ---------- */
-$("nouveau").onclick=nouveauJeu;$("importer").onclick=()=>$("fichierGn").click();$("tout").onclick=toutCouper;
-$("fichiers").onchange=e=>{const f=[...e.target.files];e.target.value="";ajouter(f,e.target.dataset.type)};
+$("nouveau").onclick=nouveauJeu;$("ouvrirBanque").onclick=()=>ouvrirBanque("").catch(echec);$("importer").onclick=()=>$("fichierGn").click();$("tout").onclick=toutCouper;
+$("fichiers").onchange=e=>{const f=[...e.target.files];e.target.value="";e.target.dataset.type==="banque"?ajouterBanque(f):ajouter(f,e.target.dataset.type)};
 $("fichierGn").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)importer(f)};
 function majRegie(){$("general").value=reg.general;$("generalTxt").textContent=reg.general+" %";$("fondu").value=reg.fondu;$("fonduTxt").textContent=String(reg.fondu).replace(".",",")+" s"}
 $("general").oninput=e=>{reg.general=+e.target.value;majRegie();majReg();diffuser()};
@@ -950,7 +1088,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden||!role||Dat
   }catch(e){console.error(e);entete(false);return ecran("Le stockage est bloqué","Ouvre la page dans une fenêtre normale : la navigation privée empêche de garder les sons.")}
   await charger();
   await reprendreDirect().catch(e=>console.warn(e));
-  if(enLigne&&role){const connus=new Set(gns.flatMap(g=>g.sons.map(p=>p.id)));const perdus=[...gardes].filter(id=>!connus.has(id));if(perdus.length)await oublier(perdus)}
+  if(enLigne&&role){const connus=new Set(gns.flatMap(g=>g.sons.map(fid)));const perdus=[...gardes].filter(id=>!connus.has(id));if(perdus.length)await oublier(perdus.map(id=>({id})))}
 })();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(e=>console.warn(e));
 </script>
