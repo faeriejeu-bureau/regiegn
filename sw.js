@@ -1,7 +1,7 @@
 // Garde la page sur l'appareil pour l'ouvrir sans Internet.
-const NOM = "ambiance-asso-v3";
+const NOM = "ambiance-asso-v4";
 const FICHIERS = ["./", "index.html", "ecoute.html", "config.js", "lame.min.js", "manifest.webmanifest", "icone.png", "favicon.png"];
-self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(NOM).then(c => c.addAll(FICHIERS))); });
+self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(NOM).then(c => Promise.allSettled(FICHIERS.map(f => c.add(f))))); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys()
   .then(l => Promise.all(l.filter(n => n.startsWith("ambiance-asso-") && n !== NOM).map(n => caches.delete(n))))
   .then(() => self.clients.claim())));
