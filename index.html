@@ -214,6 +214,8 @@ dialog .sonb label{display:flex;gap:12px;align-items:center;margin:0;cursor:poin
 dialog .sonb label span{font:600 18px/1.25 var(--corps);letter-spacing:0;margin:0;color:var(--texte);overflow-wrap:anywhere}
 .sonb small{display:block;font-weight:400;font-size:16px;color:var(--doux)}
 .remplir{justify-content:flex-start;margin:12px 0 0}
+.champ-cat{margin-bottom:16px}dialog .champ-cat label{margin:0}.champ-cat>input{margin-top:8px}
+.ligne-cat{display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:12px;align-items:center;padding:4px}.choix .ligne-cat input{width:100%;height:auto}.ligne-cat small{color:var(--doux);font-size:16px}
 .deux{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 @media(max-width:640px){.filtres{grid-template-columns:1fr 1fr}.filtres input{grid-column:1/-1}}
 </style>
@@ -792,6 +794,33 @@ async function reglerSon(p){
 
 /* ---------- banque de sons commune : un seul fichier, utilisable dans tous les jeux ---------- */
 const CATEGORIES=["Nature","Météo","Lieux","Créatures","Musique","Objets et actions","Frayeur","Autre"];
+/* Une catégorie ajoutée existe tant qu'au moins un son la porte. */
+const triCat=(a,b)=>(a==="Autre")-(b==="Autre")||a.localeCompare(b,"fr");
+const catUtiles=()=>[...new Set(banque.map(b=>b.categorie))].sort(triCat);
+const catToutes=()=>[...new Set([...CATEGORIES,...catUtiles()])].sort(triCat);
+function champCategorie(valeur,titre="Catégorie"){
+  const NEUVE="\u0000",sel=h("select",{},catToutes().map(c=>h("option",{value:c,selected:c===valeur},c)),h("option",{value:NEUVE},"+ Nouvelle catégorie…"));
+  const nom=h("input",{type:"text",maxlength:"40",placeholder:"Nom de la catégorie","aria-label":"Nom de la nouvelle catégorie",hidden:true});
+  sel.onchange=()=>{const n=sel.value===NEUVE;nom.hidden=!n;nom.required=n;if(n)nom.focus()};
+  return{el:h("div",{class:"champ-cat"},h("label",{},h("span",{},titre),sel),nom),
+    lire(){if(sel.value!==NEUVE)return sel.value;const t=nom.value.trim().replace(/\s+/g," ");return catToutes().find(c=>sansAccent(c)===sansAccent(t))||t||"Autre"}};
+}
+async function gererCategories(){
+  const champs=catUtiles().map(c=>[c,h("input",{type:"text",value:c,maxlength:"40",required:true,"aria-label":"Renommer "+c})]);
+  if(await fenetre(h("h2",{},"Catégories de la banque"),h("p",{},"Renomme une catégorie pour tous ses sons. Donne le même nom à deux catégories pour les réunir."),
+    h("div",{class:"choix"},champs.map(([c,i])=>{const n=banque.filter(b=>b.categorie===c).length;return h("div",{class:"ligne-cat"},i,h("small",{},n+(n>1?" sons":" son")))})),
+    h("div",{class:"actions"},annuler(),h("button",{class:"plein",value:"ok"},"Enregistrer")))!=="ok")return;
+  try{
+    /* On part des sons et non des noms, pour qu'un échange de noms entre deux catégories reste juste. */
+    const lots=champs.map(([c,i])=>[i.value.trim().replace(/\s+/g," "),banque.filter(b=>b.categorie===c).map(b=>b.id),c]).filter(([n,,c])=>n&&n!==c);
+    for(const [n,ids,c] of lots){
+      for(let k=0;k<ids.length;k+=50)await req("/rest/v1/banque?id=in.("+ids.slice(k,k+50).join(",")+")",json("PATCH",{categorie:n},{Prefer:"return=minimal"}));
+      if(filtre.categorie===c)filtre.categorie=n;
+    }
+    if(lots.length)avis("Catégories mises à jour.",3000);
+  }catch(e){echec(e)}
+  await lireBanque().catch(echec);
+}
 let banque=[],filtre={texte:"",categorie:"",type:""};
 const essai=new Audio();let essaiId=null;
 function couperEssai(){essai.pause();essaiId=null;document.querySelectorAll(".sonb.joue").forEach(e=>{e.classList.remove("joue");e.querySelector(".lect").replaceChildren(icone("play"))})}
@@ -807,6 +836,7 @@ async function ouvrirBanque(type){
   await lireBanque();
   const choisis=new Set();
   for(;;){
+    if(filtre.categorie&&!catUtiles().includes(filtre.categorie))filtre.categorie="";
     const g=gn(),P=peut(),o=g&&sousActif(g);
     const deja=b=>g&&g.sons.some(p=>p.banque===b.id&&(!o||(p.onglets||[]).includes(o.id)));
     const liste=h("div",{class:"liste-banque"}),bouton=h("button",{class:"plein",value:"prendre"});
@@ -824,15 +854,16 @@ async function ouvrirBanque(type){
     const selection=(cle,vide,vals)=>h("select",{"aria-label":vide,onchange:e=>{filtre[cle]=e.target.value;montrer()}},[["",vide],...vals].map(([v,t])=>h("option",{value:v,selected:filtre[cle]===v},t)));
     const r0=fenetre(h("h2",{},"Banque de sons"),
       h("div",{class:"filtres"},h("input",{type:"text",placeholder:"Rechercher un son","aria-label":"Rechercher un son",value:filtre.texte,oninput:e=>{filtre.texte=e.target.value;montrer()},onkeydown:e=>{if(e.key==="Enter")e.preventDefault()}}),
-        selection("categorie","Toutes les catégories",CATEGORIES.map(c=>[c,c])),selection("type","Ambiances et bruitages",[["ambiance","Ambiances"],["bruitage","Bruitages"]])),
+        selection("categorie","Toutes les catégories",catUtiles().map(c=>[c,c+" ("+banque.filter(b=>b.categorie===c).length+")"])),selection("type","Ambiances et bruitages",[["ambiance","Ambiances"],["bruitage","Bruitages"]])),
       liste,
-      P&&h("div",{class:"actions remplir"},h("button",{value:"fichiers"},"Importer dans la banque"),g&&g.sons.some(p=>!p.banque)?h("button",{value:"partager"},"Partager les sons de ce jeu"):null),
+      P&&h("div",{class:"actions remplir"},h("button",{value:"fichiers"},"Importer dans la banque"),g&&g.sons.some(p=>!p.banque)?h("button",{value:"partager"},"Partager les sons de ce jeu"):null,banque.length?h("button",{value:"categories"},"Gérer les catégories"):null),
       h("div",{class:"actions"},h("button",{value:"fermer"},"Fermer"),P&&g?bouton:null));
     $("dlg").classList.add("large");montrer();compter();
     const r=await r0;$("dlg").classList.remove("large");couperEssai();
     if(r==="prendre"&&choisis.size)return piocher(g,[...choisis]);
     if(r==="fichiers"){$("fichiers").dataset.type="banque";$("fichiers").click();return}
     if(r==="partager")await partagerSons(g);
+    else if(r==="categories")await gererCategories();
     else if(r.startsWith("regler:"))await reglerBanque(banque.find(b=>b.id===r.slice(7)));
     else return;
   }
@@ -857,12 +888,16 @@ async function piocher(g,ids){
 const versBanque=b=>req("/rest/v1/banque",json("POST",b,{Prefer:"return=minimal"}));
 async function ajouterBanque(files){
   if(!files.length||!peut())return;if(occupe)return avis("Un transfert est déjà en cours.");
+  const cat=champCategorie(filtre.categorie||"Autre");
+  if(await fenetre(h("h2",{},"Importer dans la banque"),h("p",{},files.length>1?files.length+" fichiers choisis. La catégorie s'applique à tous.":files[0].name),cat.el,
+    h("div",{class:"actions"},annuler(),h("button",{class:"plein",value:"ok"},"Importer")))!=="ok")return ouvrirBanque().catch(echec);
+  const categorie=cat.lire();
   occupe=true;const refus=[];let n=0;
   try{
     for(const [i,f] of files.entries()){
       avis("Ajout de « "+f.name+" » à la banque ("+(i+1)+" sur "+files.length+")…",300000);
       let r;try{r=await envoyer("banque",f,f.name)}catch(e){if(e instanceof Hors||e.plein||e.statut)throw e;refus.push(f.name+" ("+e.message+")");continue}
-      try{await versBanque({id:r.id,nom:f.name.replace(/\.[^.]+$/,"").replace(/_/g," ").slice(0,120),type:r.duree>20?"ambiance":"bruitage",categorie:filtre.categorie||"Autre",duree:r.duree,taille:r.taille});n++}
+      try{await versBanque({id:r.id,nom:f.name.replace(/\.[^.]+$/,"").replace(/_/g," ").slice(0,120),type:r.duree>20?"ambiance":"bruitage",categorie,duree:r.duree,taille:r.taille});n++}
       catch(e){effacerFichiers(["banque/"+r.id+".mp3"]).catch(()=>{});throw e}
     }
     avis((n?n+(n>1?" sons ajoutés":" son ajouté")+" à la banque.":"Aucun son ajouté.")+(refus.length?"\nRefusé : "+refus.join(", "):""),refus.length?12000:4000);
@@ -872,18 +907,18 @@ async function ajouterBanque(files){
 /* Le son passe du jeu à la banque : le fichier n'est jamais stocké deux fois. */
 async function partagerSons(g){
   const libres=g.sons.filter(p=>!p.banque),cases=new Map(libres.map(p=>[p.id,h("input",{type:"checkbox",checked:true})]));
-  const cat=h("select",{},CATEGORIES.map(c=>h("option",{value:c,selected:c===(filtre.categorie||"Autre")},c)));
+  const cat=champCategorie(filtre.categorie||"Autre","Catégorie de ces sons");
   if(await fenetre(h("h2",{},"Partager dans la banque"),h("p",{},"Ces sons resteront dans « "+g.nom+" » et pourront servir dans les autres jeux, sans prendre plus de place."),
-    h("div",{class:"choix"},libres.map(p=>h("label",{},cases.get(p.id),h("span",{},p.nom)))),h("label",{},h("span",{},"Catégorie"),cat),
+    h("div",{class:"choix"},libres.map(p=>h("label",{},cases.get(p.id),h("span",{},p.nom)))),cat.el,
     h("div",{class:"actions"},annuler(),h("button",{class:"plein",value:"ok"},"Partager")))!=="ok")return;
   if(occupe)return avis("Un transfert est déjà en cours.");
-  occupe=true;let n=0;const l=libres.filter(p=>cases.get(p.id).checked);
+  occupe=true;let n=0;const categorie=cat.lire(),l=libres.filter(p=>cases.get(p.id).checked);
   try{
     for(const p of l){
       avis("Partage : "+(n+1)+" sur "+l.length+"…",120000);
       const de=g.id+"/"+p.id+".mp3",vers="banque/"+p.id+".mp3";
       try{await req("/storage/v1/object/copy",json("POST",{bucketId:"sons",sourceKey:de,destinationKey:vers}))}catch(e){if(!/exist|duplicate/i.test(e.message+e.code))throw e}
-      if(!banque.some(b=>b.id===p.id))await versBanque({id:p.id,nom:p.nom,type:p.type,categorie:cat.value,duree:p.duree,taille:p.taille});
+      if(!banque.some(b=>b.id===p.id))await versBanque({id:p.id,nom:p.nom,type:p.type,categorie,duree:p.duree,taille:p.taille});
       await modifier(g.id,b=>{const x=b.sons.find(x=>x.id===p.id);if(x)x.banque=p.id});
       await effacerFichiers([de]);n++;
     }
@@ -893,11 +928,11 @@ async function partagerSons(g){
 }
 async function reglerBanque(b){
   if(!b)return;const nom=h("input",{type:"text",value:b.nom,maxlength:"120",required:true}),opt=(l,v)=>l.map(([k,t])=>h("option",{value:k,selected:k===v},t));
-  const cat=h("select",{},opt(CATEGORIES.map(c=>[c,c]),b.categorie)),type=h("select",{},opt([["ambiance","Ambiance"],["bruitage","Bruitage"]],b.type));
-  const r=await fenetre(h("h2",{},"Régler ce son de la banque"),h("label",{},h("span",{},"Nom"),nom),h("label",{},h("span",{},"Catégorie"),cat),h("label",{},h("span",{},"Type"),type),
+  const cat=champCategorie(b.categorie),type=h("select",{},opt([["ambiance","Ambiance"],["bruitage","Bruitage"]],b.type));
+  const r=await fenetre(h("h2",{},"Régler ce son de la banque"),h("label",{},h("span",{},"Nom"),nom),cat.el,h("label",{},h("span",{},"Type"),type),
     h("div",{class:"actions"},h("button",{class:"danger gauche",value:"suppr",formnovalidate:true},"Supprimer"),annuler(),h("button",{class:"plein",value:"ok"},"Enregistrer")));
   try{
-    if(r==="ok")await req("/rest/v1/banque?id=eq."+b.id,json("PATCH",{nom:nom.value.trim()||b.nom,categorie:cat.value,type:type.value},{Prefer:"return=minimal"}));
+    if(r==="ok")await req("/rest/v1/banque?id=eq."+b.id,json("PATCH",{nom:nom.value.trim()||b.nom,categorie:cat.lire(),type:type.value},{Prefer:"return=minimal"}));
     else if(r==="suppr"&&await confirmer("Supprimer « "+b.nom+" » de la banque ?","Il sera effacé pour toute l'asso.","Supprimer le son")){
       await req("/rest/v1/banque?id=eq."+b.id,{method:"DELETE"});await effacerFichiers(["banque/"+b.id+".mp3"]);await oublier([{id:b.id}]);majPlace();
     }
