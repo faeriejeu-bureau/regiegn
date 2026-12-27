@@ -276,21 +276,33 @@ function finir(a){a.onended=null;a.pause();if(a.gain){a.gain.gain.value=0;reserv
 
 async function lancer(p,glisse){
   let v=voix.get(p.id);
-  if(v){v.cible=1;if(!glisse)v.vol=p.vol;majEtat();return}
-  v={p,niveau:reg.fondu?0:1,cible:1,vol:p.vol,cur:null,suiv:null};
+  if(v){v.cible=1;if(!glisse)v.vol=p.vol;if(v.pause)pauser(v,false);majEtat();return}
+  v={p,niveau:reg.fondu?0:1,cible:1,vol:p.vol,cur:null,suiv:null,pret:false,pause:false,pn:1,saut:0};
   voix.set(p.id,v);majEtat();
   try{
     v.url=await urlSon(p.id);
     if(voix.get(p.id)!==v)return;
     v.cur=lecteur(v.url,0);
     await v.cur.play();
-    if(p.depart){const d=v.cur.duration,x=p.depart();if(isFinite(d)&&d>0&&x>1)v.cur.currentTime=x%d}
+    if(p.depart){const d=v.cur.duration,x=p.depart();if(isFinite(d)&&d>0&&x>1)v.cur.currentTime=x%d;if(p.unefois){delete p.depart;delete p.unefois}}
+    v.pret=true;if(!v.pause)diffuser();
   }catch(e){
     if(voix.get(p.id)!==v)return;
     voix.delete(p.id);majEtat();avis(e instanceof Hors?"« "+p.nom+" » n'est pas gardé sur cet appareil, et le serveur ne répond pas.":"Impossible de lire « "+p.nom+" ».",7000);
   }
 }
 function couper(p,net){const v=voix.get(p.id);if(!v)return;v.cible=0;v.vite=net_=!!net;if(!reg.fondu)tuer(v);majEtat()}
+/* Pause et déplacement passent par un très court silence (pn), pour éviter les claquements. */
+function pauser(v,oui){
+  if(v.pause===oui)return;v.pause=oui;
+  if(!oui&&v.pret)for(const a of[v.cur,v.suiv])if(a&&a.paused&&!a.ended)a.play().catch(()=>{});
+}
+function allerA(v,x){
+  const d=v.cur&&v.cur.duration;if(!v.pret||!isFinite(d))return;
+  if(v.suiv){finir(v.suiv);v.suiv=null}
+  v.pn=0;regleVol(v.cur,0);v.cur.currentTime=Math.max(0,Math.min(d-.2,x));v.saut++;
+  if(v.cur.paused&&!v.pause)v.cur.play().catch(()=>{});
+}
 function tuer(v){if(v.cur)finir(v.cur);if(v.suiv)finir(v.suiv);voix.delete(v.p.id)}
 async function coup(p){
   try{
@@ -321,7 +333,9 @@ function tic(){
     v.vol+=Math.max(-pas*100,Math.min(pas*100,v.p.vol-v.vol));
     if(v.cible===0&&v.niveau<=0.001){tuer(v);change=true;continue}
     const a=v.cur;if(!a)continue;
-    const base=courbe(v.vol)*G*Math.sin(v.niveau*Math.PI/2),d=a.duration;
+    v.pn+=Math.max(-dt/.12,Math.min(dt/.12,(v.pause?0:1)-v.pn));
+    if(v.pause&&v.pn<=.001){if(v.pret)for(const x of[a,v.suiv])if(x&&!x.paused)x.pause();regleVol(a,0);continue}
+    const base=courbe(v.vol)*G*v.pn*Math.sin(v.niveau*Math.PI/2),d=a.duration;
     let k1=1,k2=0;
     const croise=v.p.mode==="fondue"&&isFinite(d)&&d>CROISE*3;
     a.loop=v.p.mode!=="une"&&!croise&&!v.suiv;
@@ -350,6 +364,7 @@ setInterval(tic,40);
 const C=window.CONFIG||{};C.url=(C.url||"").trim().replace(/\/(rest\/v1\/?)?$/,"");C.cle=(C.cle||"").trim();
 class Hors extends Error{}
 const jeton=location.hash.slice(1),reg={general:80,fondu:3};let sceneActive=null;
+const diffuser=()=>{};
 const noterCoup=()=>{},noterArret=()=>{};
 let num=0,liens={},hote=80,premier=true,fini=false,marche=false,branche=false,enCours=false,encore=false,boucleT;
 const vus=new Set(),sons=new Map(),urls=new Map(),arrivees=new Map();
@@ -379,7 +394,7 @@ async function urlSon(id){
 function majProgres(){}
 let verrouEcran=null;
 function majEtat(){
-  const vit=[...voix.values()].some(v=>v.cible)||coups.size>0;$("onde").classList.toggle("vit",vit);
+  const vit=[...voix.values()].some(v=>v.cible&&!v.pause)||coups.size>0;$("onde").classList.toggle("vit",vit);
   if(marche&&!fini&&!parti)dire(vit?"Tu écoutes en direct.":"Tu es connecté. Le son arrivera dès que le meneur le lancera.");
 }
 let parti=false,preT=0;
@@ -392,8 +407,12 @@ function appliquer(r){
   for(const v of [...voix.values()])if(!veut.has(v.p.id)&&v.cible)couper(v.p,net);
   if(net)reg.fondu=.4;
   for(const a of e.amb){
-    const p=sons.get(a.id)||{id:a.id,nom:"Ce son"};sons.set(a.id,p);p.vol=a.vol;p.mode=a.mode;p.depart=()=>a.pos+retard+(performance.now()-recu)/1000;
-    const v=voix.get(a.id);if(!v||!v.cible)lancer(p,true);
+    const p=sons.get(a.id)||{id:a.id,nom:"Ce son"};sons.set(a.id,p);p.vol=a.vol;p.mode=a.mode;p.depart=()=>a.pos+(a.pause?0:retard+(performance.now()-recu)/1000);
+    const v=voix.get(a.id);if(!v||!v.cible){lancer(p,true);const n=voix.get(a.id);if(n){n.meneur=a.saut||0;if(a.pause){n.pause=true;n.pn=0}}}
+    else{
+      if(!!a.pause!==v.pause)pauser(v,!!a.pause);
+      if((a.saut||0)!==v.meneur){v.meneur=a.saut||0;const d=v.cur&&v.cur.duration;if(d)allerA(v,p.depart()%d)}
+    }
   }
   for(const c of coups)if(e.arrets.includes(c.p.n)){finir(c.a);coups.delete(c)}
   for(const c of e.coups){
