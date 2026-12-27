@@ -768,7 +768,7 @@ async function ajouter(files,type){
   }catch(e){echec(e)}finally{occupe=false;majPlace()}
 }
 async function reglerSon(p){
-  const g=gn(),meme=g.sons.filter(x=>x.type===p.type&&visible(g)(x)),rang=meme.indexOf(p);
+  const g=gn(),o=sousActif(g),meme=g.sons.filter(x=>x.type===p.type&&visible(g)(x)),rang=meme.indexOf(p);
   const nom=h("input",{type:"text",value:p.nom,maxlength:"120",required:true});
   const opt=(v,t,s)=>h("option",{value:v,selected:s},t);
   const mode=h("select",{},Object.entries(MODES).map(([k,t])=>opt(k,t,p.mode===k)));
@@ -778,10 +778,18 @@ async function reglerSon(p){
   const suit=()=>{lmode.hidden=type.value!=="ambiance";lplace.hidden=type.value!==p.type};type.onchange=suit;suit();
   const r=await fenetre(h("h2",{},"Régler le son"),h("label",{},h("span",{},"Nom"),nom),lmode,h("label",{},h("span",{},"Ranger dans"),type),lplace,
     h("p",{},"Le volume actuel ("+p.vol+" %) deviendra le volume de départ pour toute l'asso."),
-    h("div",{class:"actions"},!g.verrou&&h("button",{class:"danger gauche",value:"suppr",formnovalidate:true},"Supprimer"),annuler(),h("button",{class:"plein",value:"ok"},"Enregistrer")));
+    h("div",{class:"actions"},o?h("button",{class:"gauche",value:"retirer",formnovalidate:true},"Retirer de la scène"):null,!g.verrou&&h("button",{class:"danger"+(o?"":" gauche"),value:"suppr",formnovalidate:true},o?"Supprimer partout":"Supprimer"),annuler(),h("button",{class:"plein",value:"ok"},"Enregistrer")));
   try{
+    if(r==="retirer"){
+      await modifier(g.id,b=>{
+        const x=b.sons.find(x=>x.id===p.id);if(x)x.onglets=(x.onglets||[]).filter(y=>y!==o.id);
+        for(const s of b.scenes)if(s.onglet===o.id)delete s.mix[p.id];
+      });
+      const v=voix.get(p.id);if(v)couper(v.p,true);
+      avis("« "+p.nom+" » est retiré de « "+o.nom+" ». Il reste dans « Tout » et dans les autres scènes.",6000);return;
+    }
     if(r==="suppr"){
-      if(!await confirmer((p.banque?"Retirer « "+p.nom+" » de ce jeu ?":"Supprimer « "+p.nom+" » pour toute l'asso ?"),"Il disparaîtra aussi des mélanges et de toutes les scènes."+(p.banque?" Il restera dans la banque de sons.":""),"Supprimer le son"))return;
+      if(!await confirmer((p.banque?"Retirer « "+p.nom+" » de ce jeu ?":"Supprimer « "+p.nom+" » pour toute l'asso ?"),"Il disparaîtra "+((p.onglets||[]).length?"de toutes les scènes ("+g.onglets.filter(x=>p.onglets.includes(x.id)).map(x=>x.nom).join(", ")+") et des mélanges.":"aussi des mélanges.")+(p.banque?" Il restera dans la banque de sons.":""),"Supprimer le son"))return;
       await modifier(g.id,b=>{b.sons=b.sons.filter(x=>x.id!==p.id);for(const s of b.scenes)delete s.mix[p.id]});
       if(!p.banque)await effacerFichiers([lieu(g,p)]);await oublier([p]);rendre();majPlace();
     }else if(r==="ok"){
