@@ -258,7 +258,12 @@ const CROISE=2.5;         // recouvrement des boucles fondues, en secondes
 const courbe=p=>(p/100)**2;
 /* Sur iPhone, une page ne peut ni régler le volume d'un lecteur, ni en lancer un sans geste :
    on y passe par Web Audio, avec des lecteurs débloqués au premier toucher puis réutilisés. */
-const essaiVol=new Audio();essaiVol.volume=.5;const PAR_GAIN=essaiVol.volume!==.5||/[?&]gain\b/.test(location.search);
+/* Les iPhone récents font semblant d'accepter le volume puis l'annulent : on ne peut pas se fier à un essai,
+   donc tous les téléphones et tablettes passent par Web Audio. */
+const MOBILE=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;
+const PAR_GAIN=MOBILE||/[?&]gain\b/.test(location.search);
+/* Sans ça, le bouton silencieux de l'iPhone couperait aussi les ambiances. */
+try{if(PAR_GAIN&&navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
 let ctx=null;const reserve=[],MUET="data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQIAAAAAAA==";
 function lecteurGain(){const a=new Audio();a.gain=ctx.createGain();a.gain.gain.value=0;ctx.createMediaElementSource(a).connect(a.gain).connect(ctx.destination);return a}
 if(PAR_GAIN)for(const ev of["touchend","click","keydown"])addEventListener(ev,()=>{
