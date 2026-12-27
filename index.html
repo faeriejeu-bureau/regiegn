@@ -810,11 +810,28 @@ function champCategorie(valeur,titre="Catégorie"){
   return{el:h("div",{class:"champ-cat"},h("label",{},h("span",{},titre),sel),nom),
     lire(){if(sel.value!==NEUVE)return sel.value;const t=nom.value.trim().replace(/\s+/g," ");return catToutes().find(c=>sansAccent(c)===sansAccent(t))||t||"Autre"}};
 }
+async function nouvelleCategorie(){
+  const nom=h("input",{type:"text",maxlength:"40",required:true,autofocus:true,placeholder:"Par exemple : Science-fiction"}),err=h("p",{class:"erreur",role:"alert"});
+  const cases=new Map(banque.map(b=>[b.id,h("input",{type:"checkbox"})])),creer=h("button",{class:"plein",value:"ok"},"Créer");
+  creer.onclick=e=>{if(nom.value.trim()&&![...cases.values()].some(c=>c.checked)){e.preventDefault();err.textContent="Coche au moins un son à y ranger."}};
+  if(await fenetre(h("h2",{},"Nouvelle catégorie"),h("label",{},h("span",{},"Nom"),nom),h("p",{},"Coche les sons à y ranger. Ils quitteront leur catégorie actuelle."),
+    h("div",{class:"choix"},banque.map(b=>h("label",{},cases.get(b.id),h("span",{},b.nom+" ("+b.categorie+")")))),err,
+    h("div",{class:"actions"},annuler(),creer))!=="ok")return;
+  const t=nom.value.trim().replace(/\s+/g," ");if(!t)return;
+  const c=catToutes().find(c=>sansAccent(c)===sansAccent(t))||t,ids=[...cases].filter(([,x])=>x.checked).map(([id])=>id);
+  try{
+    for(let k=0;k<ids.length;k+=50)await req("/rest/v1/banque?id=in.("+ids.slice(k,k+50).join(",")+")",json("PATCH",{categorie:c},{Prefer:"return=minimal"}));
+    filtre={texte:"",categorie:c,type:""};avis("Catégorie « "+c+" » créée.",3000);
+  }catch(e){echec(e)}
+  await lireBanque().catch(echec);
+}
 async function gererCategories(){
   const champs=catUtiles().map(c=>[c,h("input",{type:"text",value:c,maxlength:"40",required:true,"aria-label":"Renommer "+c})]);
-  if(await fenetre(h("h2",{},"Catégories de la banque"),h("p",{},"Renomme une catégorie pour tous ses sons. Donne le même nom à deux catégories pour les réunir."),
+  const rep=await fenetre(h("h2",{},"Catégories de la banque"),h("p",{},"Renomme une catégorie pour tous ses sons. Donne le même nom à deux catégories pour les réunir."),
     h("div",{class:"choix"},champs.map(([c,i])=>{const n=banque.filter(b=>b.categorie===c).length;return h("div",{class:"ligne-cat"},i,h("small",{},n+(n>1?" sons":" son")))})),
-    h("div",{class:"actions"},annuler(),h("button",{class:"plein",value:"ok"},"Enregistrer")))!=="ok")return;
+    h("div",{class:"actions"},h("button",{class:"gauche",value:"neuve",formnovalidate:true},"+ Nouvelle"),annuler(),h("button",{class:"plein",value:"ok"},"Enregistrer")));
+  if(rep==="neuve")return nouvelleCategorie();
+  if(rep!=="ok")return;
   try{
     /* On part des sons et non des noms, pour qu'un échange de noms entre deux catégories reste juste. */
     const lots=champs.map(([c,i])=>[i.value.trim().replace(/\s+/g," "),banque.filter(b=>b.categorie===c).map(b=>b.id),c]).filter(([n,,c])=>n&&n!==c);
